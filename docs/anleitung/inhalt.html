@@ -41,6 +41,17 @@
 <pre>macOS / Linux:   shasum -a 256 lichtkammer-X.Y.Z.zip
 Windows:         certutil -hashfile lichtkammer-X.Y.Z.zip SHA256</pre>
 <p>Stimmt die lange Zeichenfolge mit der in der <code>.sha256</code>-Datei überein, entpacke das Zip auf deinem Rechner.</p>
+<h3>Echtheit prüfen: stammt das Paket von Lutz Rothe?</h3>
+<p>Die Prüfsumme zeigt nur, dass die Datei vollständig ist. Dass sie von Lutz Rothe stammt, zeigt die <strong>Signatur</strong>: Das Testpaket (<code>lichtkammer-testpaket-X.Y.Z.zip</code>) hat auf der Download-Seite eine Datei <code>.sig</code> daneben. Du brauchst außerdem die Datei <code>allowed_signers</code> (der öffentliche Schlüssel). Beides liegt unter <code>https://lurohome.de/lichtkammer/</code>. Im Ordner mit dem Zip:</p>
+<pre>macOS / Linux (Terminal):
+  curl -O https://lurohome.de/lichtkammer/allowed_signers
+  ssh-keygen -Y verify -f allowed_signers -I lichtkammer-release -n lichtkammer \
+      -s lichtkammer-testpaket-X.Y.Z.zip.sig < lichtkammer-testpaket-X.Y.Z.zip
+
+Windows 10/11 (PowerShell, OpenSSH ist eingebaut):
+  curl.exe -O https://lurohome.de/lichtkammer/allowed_signers
+  cmd /c "ssh-keygen -Y verify -f allowed_signers -I lichtkammer-release -n lichtkammer -s lichtkammer-testpaket-X.Y.Z.zip.sig &lt; lichtkammer-testpaket-X.Y.Z.zip"</pre>
+<p>Gut ist die Ausgabe <code>Good "lichtkammer" signature for lichtkammer-release …</code>. Steht dort <code>Could not verify signature</code>, ist die Datei verändert oder nicht von Lutz: bitte nicht benutzen und melden. Den Fingerabdruck (<code>SHA256:…</code>) kannst du mit dem vergleichen, den Lutz dir auf einem zweiten Weg genannt hat. Ohne OpenSSH reicht die Prüfsumme als Mindestprüfung.</p>
 <fig s="s_zip">Inhalt des Zip-Archivs.</fig>
 
 <h2>Schritt 2: Zwei Ordner über dem Webroot</h2>
@@ -238,7 +249,10 @@ LK_TRUSTED_PROXIES=&lt;Adresse des Reverse-Proxys&gt;</pre>
 <h3>PDF und Logos, öffentlich oder privat</h3>
 <p>PDF (bis 50 MB), SVG-Grafiken (bis 1 MB) und PNG/JPEG/WebP als Datei (bis 5 MB, unverändert) legst du genauso ab. Sie sind zuerst <strong>privat</strong>: nur im Admin zu öffnen. Mit <strong>„Öffentlich schalten“</strong> bekommt die Datei eine Adresse, die jeder aufrufen kann (zum Beispiel eine Preisliste als PDF); „Wieder privat“ nimmt sie zurück. Für ein Logo oder Titelbild brauchst du das nicht.</p>
 <fig b="t_medien_dateien">Ein PDF in Medien, öffentlich geschaltet.</fig>
-<p>Zu jeder Datei und jedem Foto gibt es in der Liste den Link <strong>„Details“</strong>. Er öffnet ein Feld mit Vorschau, Größe, Ort, Datum, dem Schalter „Öffentlich / privat“, der Adresse zum Kopieren und der Liste <strong>„Verwendet in“</strong>: auf welchen Seiten, in welchem Block oder in welcher Galerie das steht. Willst du eine Datei wieder privat stellen oder löschen, die noch auf einer Seite steht, fragt Lichtkammer vorher nach („Das wird noch verwendet“); du kannst trotzdem fortfahren, aber das Veröffentlichen stoppt dann, bis die Seite wieder stimmt.</p>
+<p>Zu jeder Datei und jedem Foto gibt es in der Liste den Link <strong>„Details“</strong>. Er öffnet ein Feld mit Vorschau, Größe, Ort, Datum, dem Schalter „Öffentlich / privat“, der Adresse zum Kopieren und der Liste <strong>„Verwendet in“</strong>: auf welchen Seiten, in welchem Block oder in welcher Galerie das steht. In der Liste steht hinter Dateien, die in Seiten gebraucht werden, ein Hinweis wie <strong>„in 2 Seiten“</strong>.</p>
+<fig b="t_medien_detail">Das Detailfeld einer Datei mit „Verwendet in“.</fig>
+<p>Willst du eine Datei wieder privat stellen, verschieben oder löschen, die noch auf einer Seite steht, fragt Lichtkammer vorher nach: Die Seite <strong>„Das wird noch verwendet“</strong> nennt Seite und Block. Mit „Abbrechen“ bleibt alles, wie es ist. Mit „Trotzdem ausführen“ geht es weiter, aber das Veröffentlichen stoppt dann, bis die Seite wieder stimmt (siehe „Vorschau, Veröffentlichen und frühere Fassungen“).</p>
+<fig b="t_medien_verwendet">Die Rückfrage, wenn eine Datei noch in Seiten steht.</fig>
 
 <h2>Fotos beschriften</h2>
 <p>Ein Klick auf ein Foto öffnet die Bearbeitung: Titel, Bildunterschrift, <strong>Alt-Text</strong>, Fotograf, Ort und Jahr. Unten siehst du, in welchen Galerien das Foto liegt, und kannst es in weitere aufnehmen oder in den Papierkorb legen.</p>
@@ -281,9 +295,15 @@ LK_TRUSTED_PROXIES=&lt;Adresse des Reverse-Proxys&gt;</pre>
 <li><strong>Zwei Spalten</strong>: In die Spalten kommen Überschrift, Text, Bild, Zitat, Knopf oder Datei zum Herunterladen. Bausteine lassen sich zwischen Seite und Spalten ziehen oder mit „Verschieben nach …“ bewegen.</li>
 </ul>
 <fig b="t_editor">Der Seiten-Editor mit Bausteinleiste und Einfügepunkten.</fig>
+<h3>Material und Vorschau neben dem Editor</h3>
+<p>Neben den Bausteinen steht der Seitenstreifen <strong>Material</strong> mit den Reitern <strong>Fotos</strong>, <strong>Galerien</strong> und <strong>Dateien</strong> samt Suche. Ziehe ein Foto oder eine Galerie auf einen Baustein oder eine freie Stelle der Seite; ohne Maus wählst du die Kachel mit Enter oder Antippen und dann unter „Wohin?“ das Ziel. Auf kleinen Bildschirmen ist das Material zugeklappt („Material“ antippen).</p>
+<p>Der Knopf <strong>„Vorschau neben dem Editor“</strong> blendet eine Vorschau der Seite im Editor ein. Sie zeigt den Stand, den du gerade tippst, <em>auch wenn du noch nicht gespeichert hast</em>, und ist deutlich als „Vorschau, nicht gespeichert, nicht online“ beschriftet. Mit „Automatisch aktualisieren“ folgt sie deinen Änderungen, mit „Aktualisieren“ holst du sie sofort; „Zurück zum Bearbeiten“ schließt sie. Das ist nur eine Ansicht: Online geht erst etwas durch Veröffentlichen.</p>
+<fig b="t_vorschau_live">Die Vorschau neben dem Editor.</fig>
 
 <h3>Dateien in Seiten</h3>
-<p>Im Seitenstreifen <strong>Material</strong> gibt es neben „Fotos“ und „Galerien“ den Reiter <strong>„Dateien“</strong>. Er zeigt nur <strong>öffentliche</strong> Dateien (in Medien bei der Datei „Öffentlich schalten“ wählen). Ziehe eine Datei auf einen <strong>Knopf</strong> oder auf einen <strong>Datei-Block</strong>, dann wird sie dort eingesetzt; auf eine freie Stelle gezogen, entsteht ein neuer Datei-Block. Ohne Maus: Kachel mit Enter oder Antippen wählen, dann unter „Wohin?“ das Ziel. Im Knopf-Block wählst du beim Ziel zwischen „Adresse eintippen“ und „Datei aus Medien“. Gespeichert wird nur die Nummer der Datei; die Adresse setzt Lichtkammer beim Veröffentlichen ein. Ist eine Datei dann nicht mehr öffentlich oder gelöscht, nennt „Veröffentlichen“ die Seite und den Block, mit Links zur Seite und zu Medien.</p>
+<p>Im Seitenstreifen <strong>Material</strong> gibt es neben „Fotos“ und „Galerien“ den Reiter <strong>„Dateien“</strong>. Fügst du den Baustein „Datei zum Herunterladen“ ein, öffnet sich gleich der Dateidialog. Er zeigt nur <strong>öffentliche</strong> Dateien (in Medien bei der Datei „Öffentlich schalten“ wählen). Ziehe eine Datei auf einen <strong>Knopf</strong> oder auf einen <strong>Datei-Block</strong>, dann wird sie dort eingesetzt; auf eine freie Stelle gezogen, entsteht ein neuer Datei-Block. Ohne Maus: Kachel mit Enter oder Antippen wählen, dann unter „Wohin?“ das Ziel. Im Knopf-Block wählst du beim Ziel zwischen „Adresse eintippen“ und „Datei aus Medien“. Gespeichert wird nur die Nummer der Datei; die Adresse setzt Lichtkammer beim Veröffentlichen ein. Ist eine Datei dann nicht mehr öffentlich oder gelöscht, nennt „Veröffentlichen“ die Seite und den Block, mit Links zur Seite und zu Medien.</p>
+<fig b="t_datei_dialog">Der Dateidialog: nur öffentliche Dateien, mit Suche.</fig>
+<fig b="t_material_dateien">Material, Reiter „Dateien“, und ein Datei-Block mit eingesetzter Datei.</fig>
 
 <h3>Die Bausteine</h3>
 <table class="tab">
@@ -312,7 +332,7 @@ LK_TRUSTED_PROXIES=&lt;Adresse des Reverse-Proxys&gt;</pre>
 <li><strong>Speichern und veröffentlichen</strong> (bei einem Entwurf: „Speichern und online stellen“): speichert und erzeugt die öffentliche Seite in einem Schritt. Dabei geht alles Gespeicherte online, auch Änderungen an anderen Stellen; die Zeile unter dem Knopf nennt, was sonst noch mitgeht.</li>
 <li><strong>Nur speichern (noch nicht online)</strong>: speichert, Besucher sehen noch nichts. Dann erscheint oben das Hinweisband.</li>
 </ul>
-<p>Vorher kannst du die gespeicherte Seite in der <strong>Vorschau</strong> ansehen (Balken „Vorschau, nicht online“). Eine Live-Vorschau neben dem Editor gibt es nicht. Scheitert das Veröffentlichen, bleibt das Gespeicherte erhalten und die Meldung nennt den Grund.</p>
+<p>Vorher kannst du die gespeicherte Seite in der <strong>Vorschau</strong> ansehen (Balken „Vorschau, nicht online“). Ohne zu speichern zeigt dir die Vorschau neben dem Editor (siehe oben), wie die Seite aussehen wird. Scheitert das Veröffentlichen, bleibt das Gespeicherte erhalten und die Meldung nennt den Grund.</p>
 <fig b="t_seite_unten">Status, Verlinkung und Speichern-Knöpfe.</fig>
 
 <h2>Die Startseite</h2>
@@ -334,9 +354,10 @@ LK_TRUSTED_PROXIES=&lt;Adresse des Reverse-Proxys&gt;</pre>
 <fig b="t_logos">Logos hochladen und zuordnen.</fig>
 
 <h2>Vorschau, Veröffentlichen und frühere Fassungen</h2>
-<p>Alles, was du im Admin änderst, ist erst für Besucher sichtbar, wenn du <strong>veröffentlichst</strong>. Das geht mit „Speichern und veröffentlichen“, mit „Jetzt veröffentlichen“ im Hinweisband oder auf der Seite <strong>Veröffentlichen</strong>. Sie listet, was neu oder geändert ist, nennt Entwürfe und bietet an, alle Entwürfe mit zu veröffentlichen. Fehlt etwas, etwa ein Alt-Text, steht es unter „Das muss vorher behoben werden“, und der Knopf ist gesperrt. Menü-Pfeile und Foto-Änderungen bauen die Seite nicht von selbst neu.</p>
+<p>Alles, was du im Admin änderst, ist erst für Besucher sichtbar, wenn du <strong>veröffentlichst</strong>. Das geht mit „Speichern und veröffentlichen“, mit „Jetzt veröffentlichen“ im Hinweisband oder auf der Seite <strong>Veröffentlichen</strong>. Sie listet, was neu oder geändert ist, nennt Entwürfe und bietet an, alle Entwürfe mit zu veröffentlichen. Fehlt etwas, etwa ein Alt-Text oder eine Datei, die ein Block braucht, steht es unter „Das muss vorher behoben werden“, und der Knopf ist gesperrt. Bei einer fehlenden Datei nennt die Meldung Seite und Block und bietet die Links „Seite öffnen“ und „In Medien ansehen“ (bzw. „Medien-Papierkorb“, wenn die Datei gelöscht wurde): Datei wieder öffentlich schalten oder im Block eine andere wählen, dann geht es weiter. Menü-Pfeile und Foto-Änderungen bauen die Seite nicht von selbst neu.</p>
 <fig s="s_veroeffentlichen">Vom Entwurf zur Live-Seite.</fig>
 <fig b="t_veroeffentlichen">Die Seite Veröffentlichen.</fig>
+<fig b="t_veroeff_datei_fehlt">Meldung, wenn eine Datei in einer Seite nicht mehr öffentlich ist.</fig>
 <p>Nach dem Veröffentlichen steht eine neue <strong>Fassung</strong> in der Liste. Die letzten <strong>20 Fassungen</strong> bleiben erhalten; mit <strong>„Diese Fassung zurückholen“</strong> machst du einen Fehler mit einem Klick rückgängig. Auf der Seite stehen auch die <strong>neuen Weiterleitungen</strong>: Hast du die Adresse einer online stehenden Seite oder Galerie geändert, leitet die alte Adresse automatisch auf die neue.</p>
 <fig b="t_fassungen">Fassungen: die aktuelle ist live, frühere lassen sich zurückholen.</fig>
 

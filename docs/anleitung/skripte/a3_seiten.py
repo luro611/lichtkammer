@@ -3,7 +3,7 @@ import sys, json; sys.path.insert(0, "/arbeit")
 from shotlib import *
 def neu(pg, vorlage):
     pg.goto(BASE + "/admin/seiten/neu")
-    f = pg.locator("main form").first; f.locator("select").select_option(label=vorlage); f.locator("button[type=submit]").click(); pg.wait_for_load_state()
+    f = pg.locator("form:has(select[name=vorlage])").first; f.locator("select").select_option(label=vorlage); f.locator("button[type=submit]").click(); pg.wait_for_load_state()
 with sync_playwright() as p:
     b, ctx, pg = start(p)
     neu(pg, "Über uns"); url1 = pg.url

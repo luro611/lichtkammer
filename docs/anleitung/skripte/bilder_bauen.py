@@ -11,7 +11,8 @@ ACC, BG = (199, 93, 59), (245, 242, 237)
 JPEG = {"t_oeffentlich_warm", "t_oeffentlich_gruen"}
 KEEP_BANNER = {"t_dashboard_token", "t_pubband"}
 CROP = {"t_editor": (0, 620, None, 1740), "t_pubband": (0, 41, None, 150), "t_system": (0, 0, None, 900), "t_protokoll": (0, 0, None, 700),
-        "t_fotos_liste": (0, 0, None, 1250), "t_medien_liste": (0, 0, None, 1250), "t_dashboard": (0, 0, None, 1000)}
+        "t_fotos_liste": (0, 0, None, 1250), "t_medien_liste": (0, 0, None, 1250), "t_dashboard": (0, 0, None, 1000),
+        "t_material_dateien": (0, 1318, None, 2100), "t_veroeff_datei_fehlt": (0, 360, None, 700), "t_medien_dateien": (0, 0, None, 900)}
 FONT = None
 for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",):
     if Path(f).exists(): FONT = ImageFont.truetype(f, 15)
