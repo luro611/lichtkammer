@@ -12,4 +12,4 @@ if [[ -z "$SIGNERS" ]]; then
   TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
   curl -fsSL "$URL_SIGNERS" -o "$TMP/allowed_signers"; SIGNERS="$TMP/allowed_signers"
 fi
-ssh-keygen -Y verify -f "$SIGNERS" -I lichtkammer-release -n lichtkammer -s "$SIG" < "$ZIP"
+ssh-keygen -Y verify -f "$SIGNERS" -I luro@lurohome.de -n lichtkammer -s "$SIG" < "$ZIP"

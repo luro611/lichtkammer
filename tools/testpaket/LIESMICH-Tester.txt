@@ -17,14 +17,14 @@ https://lurohome.de/lichtkammer/download/ . Dort liegt auch die Datei .sha256 mi
 
 macOS / Linux (Terminal, im Ordner mit dem Zip):
   curl -O https://lurohome.de/lichtkammer/allowed_signers
-  ssh-keygen -Y verify -f allowed_signers -I lichtkammer-release -n lichtkammer \
+  ssh-keygen -Y verify -f allowed_signers -I luro@lurohome.de -n lichtkammer \
       -s lichtkammer-testpaket-@VERSION@.zip.sig < lichtkammer-testpaket-@VERSION@.zip
 
 Windows 10/11 (PowerShell, OpenSSH-Client ist eingebaut; im Ordner mit dem Zip):
   curl.exe -O https://lurohome.de/lichtkammer/allowed_signers
-  cmd /c "ssh-keygen -Y verify -f allowed_signers -I lichtkammer-release -n lichtkammer -s lichtkammer-testpaket-@VERSION@.zip.sig < lichtkammer-testpaket-@VERSION@.zip"
+  cmd /c "ssh-keygen -Y verify -f allowed_signers -I luro@lurohome.de -n lichtkammer -s lichtkammer-testpaket-@VERSION@.zip.sig < lichtkammer-testpaket-@VERSION@.zip"
 
-Gut ist: Good "lichtkammer" signature for lichtkammer-release with ED25519 key SHA256:... .
+Gut ist: Good "lichtkammer" signature for luro@lurohome.de with ED25519 key SHA256:... .
 Steht dort "Could not verify signature", ist die Datei verändert oder nicht von Lutz: nicht benutzen und melden.
 Den Fingerabdruck (SHA256:...) kannst du mit dem vergleichen, den Lutz dir separat mitgeteilt hat.
 Ohne OpenSSH reicht die Prüfsumme (zeigt nur: vollständig und unverändert, nicht: von wem):

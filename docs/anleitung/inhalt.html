@@ -45,13 +45,13 @@ Windows:         certutil -hashfile lichtkammer-X.Y.Z.zip SHA256</pre>
 <p>Die Prüfsumme zeigt nur, dass die Datei vollständig ist. Dass sie von Lutz Rothe stammt, zeigt die <strong>Signatur</strong>: Das Testpaket (<code>lichtkammer-testpaket-X.Y.Z.zip</code>) hat auf der Download-Seite eine Datei <code>.sig</code> daneben. Du brauchst außerdem die Datei <code>allowed_signers</code> (der öffentliche Schlüssel). Beides liegt unter <code>https://lurohome.de/lichtkammer/</code>. Im Ordner mit dem Zip:</p>
 <pre>macOS / Linux (Terminal):
   curl -O https://lurohome.de/lichtkammer/allowed_signers
-  ssh-keygen -Y verify -f allowed_signers -I lichtkammer-release -n lichtkammer \
+  ssh-keygen -Y verify -f allowed_signers -I luro@lurohome.de -n lichtkammer \
       -s lichtkammer-testpaket-X.Y.Z.zip.sig < lichtkammer-testpaket-X.Y.Z.zip
 
 Windows 10/11 (PowerShell, OpenSSH ist eingebaut):
   curl.exe -O https://lurohome.de/lichtkammer/allowed_signers
-  cmd /c "ssh-keygen -Y verify -f allowed_signers -I lichtkammer-release -n lichtkammer -s lichtkammer-testpaket-X.Y.Z.zip.sig &lt; lichtkammer-testpaket-X.Y.Z.zip"</pre>
-<p>Gut ist die Ausgabe <code>Good "lichtkammer" signature for lichtkammer-release …</code>. Steht dort <code>Could not verify signature</code>, ist die Datei verändert oder nicht von Lutz: bitte nicht benutzen und melden. Den Fingerabdruck (<code>SHA256:…</code>) kannst du mit dem vergleichen, den Lutz dir auf einem zweiten Weg genannt hat. Ohne OpenSSH reicht die Prüfsumme als Mindestprüfung.</p>
+  cmd /c "ssh-keygen -Y verify -f allowed_signers -I luro@lurohome.de -n lichtkammer -s lichtkammer-testpaket-X.Y.Z.zip.sig &lt; lichtkammer-testpaket-X.Y.Z.zip"</pre>
+<p>Gut ist die Ausgabe <code>Good "lichtkammer" signature for luro@lurohome.de …</code>. Steht dort <code>Could not verify signature</code>, ist die Datei verändert oder nicht von Lutz: bitte nicht benutzen und melden. Den Fingerabdruck (<code>SHA256:…</code>) kannst du mit dem vergleichen, den Lutz dir auf einem zweiten Weg genannt hat. Ohne OpenSSH reicht die Prüfsumme als Mindestprüfung.</p>
 <fig s="s_zip">Inhalt des Zip-Archivs.</fig>
 
 <h2>Schritt 2: Zwei Ordner über dem Webroot</h2>

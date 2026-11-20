@@ -1,6 +1,6 @@
 # Signaturschlüssel für Downloads
 
-Mit diesem Schlüssel signiert Lutz das Testpaket (später auch Releases). Empfänger prüfen damit, dass die Datei von ihm stammt und unverändert ist. Verfahren: SSH-Signatur (`ssh-keygen -Y sign`), Namespace `lichtkammer`, Kennung `lichtkammer-release`.
+Mit diesem Schlüssel signiert Lutz das Testpaket (später auch Releases). Empfänger prüfen damit, dass die Datei von ihm stammt und unverändert ist. Verfahren: SSH-Signatur (`ssh-keygen -Y sign`), Namespace `lichtkammer`, Kennung `luro@lurohome.de`.
 
 ## Einmalig: Schlüssel anlegen (im eigenen Terminal)
 
@@ -14,10 +14,10 @@ Eine **Passphrase vergeben** (Passwort-Manager). Es entstehen `lichtkammer-signa
 
 ## Öffentlichen Teil veröffentlichen
 
-Die Datei `allowed_signers` (eine Zeile) liegt unter `https://lurohome.de/lichtkammer/allowed_signers`. Die Zeile erzeugt `tools/signieren.sh` am Ende jedes Laufs; sie sieht so aus:
+Die Datei `allowed_signers` (eine Zeile) liegt unter `https://lurohome.de/lichtkammer/allowed_signers`. Der Inhalt liegt im Repo als `docs/betrieb/allowed_signers` (`tools/signieren.sh` prüft damit selbst) und muss dort unverändert hochgeladen werden; die Zeile sieht so aus:
 
 ```text
-lichtkammer-release namespaces="lichtkammer" ssh-ed25519 AAAA…
+luro@lurohome.de namespaces="lichtkammer" ssh-ed25519 AAAA… lichtkammer-release
 ```
 
 Den **Fingerabdruck** (`ssh-keygen -lf ~/.ssh/lichtkammer-signatur.pub`, beginnt mit `SHA256:`) zusätzlich auf einem zweiten Weg nennen (z. B. in der Mail an Tester), damit jemand, der die Webseite nicht allein vertrauen will, abgleichen kann.
