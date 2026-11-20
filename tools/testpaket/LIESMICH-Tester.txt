@@ -9,6 +9,29 @@ Lichtkammer ist ein schlankes Foto-CMS: Du zeigst eigene Fotos als Webseite (Gal
 und verwaltest alles im Browser. Es läuft auf einem normalen Webspace (PHP, nur FTP nötig) oder mit Docker (das Image baust du selbst aus dem Zip).
 Bitte teste nur mit Testfotos und Testdaten.
 
+Echtheit prüfen (empfohlen)
+---------------------------
+Dieses Paket ist von Lutz Rothe signiert. So prüfst du, dass es von ihm stammt und unverändert ist.
+Du brauchst das Paket (lichtkammer-testpaket-@VERSION@.zip) und die Datei .sig dazu; beides liegt unter
+https://lurohome.de/lichtkammer/download/ . Dort liegt auch die Datei .sha256 mit der Prüfsumme.
+
+macOS / Linux (Terminal, im Ordner mit dem Zip):
+  curl -O https://lurohome.de/lichtkammer/allowed_signers
+  ssh-keygen -Y verify -f allowed_signers -I lichtkammer-release -n lichtkammer \
+      -s lichtkammer-testpaket-@VERSION@.zip.sig < lichtkammer-testpaket-@VERSION@.zip
+
+Windows 10/11 (PowerShell, OpenSSH-Client ist eingebaut; im Ordner mit dem Zip):
+  curl.exe -O https://lurohome.de/lichtkammer/allowed_signers
+  cmd /c "ssh-keygen -Y verify -f allowed_signers -I lichtkammer-release -n lichtkammer -s lichtkammer-testpaket-@VERSION@.zip.sig < lichtkammer-testpaket-@VERSION@.zip"
+
+Gut ist: Good "lichtkammer" signature for lichtkammer-release with ED25519 key SHA256:... .
+Steht dort "Could not verify signature", ist die Datei verändert oder nicht von Lutz: nicht benutzen und melden.
+Den Fingerabdruck (SHA256:...) kannst du mit dem vergleichen, den Lutz dir separat mitgeteilt hat.
+Ohne OpenSSH reicht die Prüfsumme (zeigt nur: vollständig und unverändert, nicht: von wem):
+  macOS / Linux:  shasum -a 256 lichtkammer-testpaket-@VERSION@.zip
+  Windows:        certutil -hashfile lichtkammer-testpaket-@VERSION@.zip SHA256
+Das Ergebnis muss mit dem Inhalt der Datei .sha256 übereinstimmen.
+
 Was liegt im Paket?
 -------------------
 - lichtkammer-@VERSION@.zip (+ .sha256): die Software

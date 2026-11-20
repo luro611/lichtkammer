@@ -5,6 +5,11 @@ Die vollständige Anleitung (Installation, Bedienung, Fehlersuche) ist die Datei
 Lichtkammer-Anleitung.pdf in diesem Paket. Bitte lies dort Kapitel 2 (Webspace) oder
 Kapitel 3 (Docker).
 
+Echtheit des Pakets prüfen
+--------------------------
+Das Testpaket ist signiert (Befehle für macOS, Linux und Windows in LIESMICH-Tester.txt, Abschnitt
+"Echtheit prüfen", und in der Anleitung, Kapitel 2, Schritt 1). Mindestens die Prüfsumme (.sha256) solltest du vergleichen.
+
 Kurzfassung für einen Webspace (nur FTP nötig)
 ----------------------------------------------
 1. lichtkammer-<Version>.zip prüfen (Prüfsumme in der Datei .sha256) und entpacken.
