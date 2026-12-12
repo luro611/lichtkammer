@@ -57,3 +57,4 @@ mkdir -p dist; rm -f "dist/$NAME.zip"
 echo "== Fertig: dist/$NAME.zip ($(du -h "dist/$NAME.zip" | cut -f1))"
 unzip -l "dist/$NAME.zip" | tail -n +4 | sed '$d' | sed '$d'
 cat "dist/$NAME.zip.sha256"
+tools/alte-staende.sh dist lichtkammer-testpaket "$VERSION"

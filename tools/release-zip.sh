@@ -47,3 +47,4 @@ find "$TMP/$NAME" -exec touch -t 202601010000 {} +
 (cd dist && (shasum -a 256 "$NAME.zip" 2>/dev/null || sha256sum "$NAME.zip") > "$NAME.zip.sha256")
 echo "== Fertig: dist/$NAME.zip ($(du -h "dist/$NAME.zip" | cut -f1))"
 cat "dist/$NAME.zip.sha256"
+tools/alte-staende.sh dist lichtkammer "$VERSION"
