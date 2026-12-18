@@ -1,3 +1,4 @@
+# BEGIN Lichtkammer
 # Lichtkammer: Webserver-Regeln für Apache (all-inkl und Docker-Image).
 # Fertige HTML-Dateien direkt ausliefern, sonst an index.php.
 Options -Indexes -MultiViews
@@ -20,6 +21,9 @@ RewriteCond %{REQUEST_URI} !^/\.well-known/
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 # Nichtöffentliches nie ausliefern, auch wenn es im Webroot liegt (all-inkl).
 RewriteRule ^(app|data|originals|tests|docker|deploy|import|restore)(/|$) - [F,L]
+# Zwischen- und Altstände eines Updates (app.alt, app-neu, index.php.alt, x.neu) nie ausliefern (Entwurf 15, 10.10 T2).
+RewriteRule ^app[.-] - [F,L]
+RewriteRule \.(neu|alt)$ - [F,L]
 RewriteRule (^|/)\.(?!well-known/) - [F,L]
 RewriteRule \.(env|sqlite|sqlite3|db|log|bak|sql|zip|md)$ - [F,L]
 # Existierende Dateien (auch fertige Seiten) direkt, alles andere an den Router.
@@ -48,3 +52,4 @@ Header set Cache-Control "public, max-age=31536000, immutable"
 Header set Cache-Control "public, max-age=2592000"
 </FilesMatch>
 </IfModule>
+# END Lichtkammer

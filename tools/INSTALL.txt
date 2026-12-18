@@ -49,6 +49,16 @@ Aktualisieren (Webspace)
 3. Die Seite im Admin öffnen. Die Datenbank wird beim ersten Aufruf selbst aktualisiert (vorher legt Lichtkammer eine Sicherung an).
 4. Im Admin einmal "Veröffentlichen" drücken, damit die öffentliche Seite neu erzeugt wird.
 
+Rettung nach einem Update im Admin
+----------------------------------
+(Gilt, sobald das Update im Admin zur Verfügung steht.) Ist nach einem solchen Update weder die Seite noch der Admin erreichbar und
+schaltet Lichtkammer nach spätestens 10 Minuten nicht von selbst auf den alten Stand zurück, geht es per FTP:
+1. Im Webroot den Ordner "app" umbenennen (z. B. in "app-defekt").
+2. Aus dem Daten-Ordner (LK_DATA_DIR) den Ordner "update/alt-<Kennung>/app" an die Stelle von "app" legen (verschieben oder hochladen).
+3. Aus "update/alt-<Kennung>/public" die Dateien "index.php" und ".htaccess" in den Webroot zurücklegen.
+   (Die Kennung steht in "update/state.json" im Daten-Ordner; es gibt nur einen Ordner "alt-…", wenn das Update bestätigt war.)
+Die Datenbank wird dabei nicht zurückgesetzt. Genaueres: docs/betrieb/Update-Rettung.md.
+
 Prüfsumme
 ---------
 Zu jedem Zip gibt es eine Datei .sha256. Vergleiche sie mit der Prüfsumme deines heruntergeladenen Zips

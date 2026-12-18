@@ -8,6 +8,7 @@ use Lichtkammer\Auth\Clock;
 use Lichtkammer\Auth\ConfigError;
 use Lichtkammer\Auth\Services;
 use Lichtkammer\Site\Server;
+use Lichtkammer\Update\Maintenance;
 
 /** Verdrahtet öffentliche Seiten und Admin. public/index.php und die Tests benutzen dieselbe Klasse. */
 final class App
@@ -40,6 +41,11 @@ final class App
         $host = $request->host();
         if ($host !== '' && $host !== $this->config->baseHost() && $this->config->baseHost() !== '' && in_array($host, $this->config->redirectHosts(), true)) {
             return Response::redirect($this->config->baseUrl() . $request->requestUri(), 301)->withHeaders(['Cache-Control' => 'public, max-age=3600']);
+        }
+        // Während eines Updates (Wartungsmodus, erlischt nach 10 Minuten) nur schreibende Admin-Aufrufe abweisen (Entwurf 15, 10.10 A4).
+        if (Maintenance::blocks($request->method(), $path) && Maintenance::active($this->config->dataDir(), $this->clock?->now() ?? time())) {
+            return new Response("Wartung: Lichtkammer wird gerade aktualisiert. Bitte in einer Minute noch einmal versuchen.\n", 503,
+                ['Content-Type' => 'text/plain; charset=utf-8', 'Retry-After' => '60', 'Cache-Control' => 'no-store']);
         }
         if ($path === '/admin' || str_starts_with($path, '/admin/')) {
             try {
