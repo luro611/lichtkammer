@@ -278,6 +278,15 @@ $pg = $b->get('/admin/update');
 check('Rückweg (nicht rückwärtsverträglich): Seite erklärt, dass es nur mit Datenbank geht, „Code allein“ fehlt', str_contains($pg->body, 'läuft mit der neueren Datenbank nicht') && !str_contains($pg->body, 'value="code"') && str_contains($pg->body, 'value="beides" checked'));
 $r = $b->post('/admin/update/zurueck', ['_csrf' => $csrf, 'id' => $id4, 'modus' => 'code']);
 check('Rückweg (nicht rückwärtsverträglich): nur Code wird vom Server abgelehnt', $r->status === 409 && str_contains($r->body, 'nur zusammen mit der Datenbank-Sicherung') && $uoSvc->updater()->state()['phase'] === 'getauscht');
+// Prüfung 53: Ist die Sicherung unbrauchbar, wird vorher abgelehnt und der Code NICHT zurückgestellt (sonst läuft alter Code auf der neueren Datenbank)
+$bkFile = (string) $uoSvc->updater()->dbBackup($id4);
+$bkGood = (string) file_get_contents($bkFile);
+file_put_contents($bkFile, 'kein sqlite');
+$codeBefore = (string) file_get_contents($E['app'] . '/src/Config.php');
+$r = $b->post('/admin/update/zurueck', ['_csrf' => $csrf, 'id' => $id4, 'modus' => 'beides', 'ack' => '1', 'current_password' => TEST_PASSWORD, 'code' => $fresh()]);
+check('Rückweg mit Datenbank: kaputte Sicherung → abgelehnt, Code bleibt neu, Vorgang läuft weiter', $r->status === 409 && str_contains($r->body, 'Es wurde nichts zurückgestellt') && $uoSvc->updater()->state()['phase'] === 'getauscht'
+    && (string) file_get_contents($E['app'] . '/src/Config.php') === $codeBefore && glob($E['data'] . '/lichtkammer.sqlite.vor-*') === []);
+file_put_contents($bkFile, $bkGood);
 $liveHash = hash_file('sha256', $E['data'] . '/lichtkammer.sqlite');
 $r = $b->post('/admin/update/zurueck', ['_csrf' => $csrf, 'id' => $id4, 'modus' => 'beides', 'ack' => '1', 'current_password' => TEST_PASSWORD, 'code' => $fresh()]);
 check('Rückweg mit Datenbank: bestätigt → eigene Seite mit Hinweis auf verlorene Eingaben', $r->status === 200 && str_contains($r->body, 'Eingaben seit dem Update sind weg') && !str_contains($r->body, 'class="shell"') && $uoSvc->updater()->state()['phase'] === 'zurueckgestellt');

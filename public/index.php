@@ -45,10 +45,22 @@ if (!function_exists('lk_update_guard')) {
         if ($lk === false || !flock($lk, LOCK_EX | LOCK_NB)) {
             return $missing ? 'neu_laden' : null; // der Updater arbeitet gerade
         }
+        $discard = $u . '/verworfen-' . $id . '-' . ($now ?? time());
+        $moved = false;
         if (is_dir($appDir)) {
-            @rename($appDir, $u . '/verworfen-' . $id . '-' . ($now ?? time()));
+            $moved = @rename($appDir, $discard);
+            if (!$moved) { // nichts angefasst: beim nächsten Aufruf noch einmal versuchen, nicht still als erledigt melden
+                flock($lk, LOCK_UN);
+                return $missing ? 'neu_laden' : null;
+            }
         }
-        @rename($alt . '/app', $appDir);
+        if (!@rename($alt . '/app', $appDir)) {
+            if ($moved) {
+                @rename($discard, $appDir);
+            }
+            flock($lk, LOCK_UN);
+            return $missing ? 'neu_laden' : null;
+        }
         if (is_dir($alt . '/public')) {
             $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($alt . '/public', FilesystemIterator::SKIP_DOTS));
             foreach ($it as $f) {

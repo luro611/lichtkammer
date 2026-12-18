@@ -232,6 +232,18 @@ spl_autoload_unregister($al);
 check('T5: nach dem ersten rename von app/ wird keine Klasse mehr geladen (' . implode(',', $late) . ')', $flag && $late === []);
 tw_rrm($e['base']);
 
+// T5 (Prüfung 53): Der ganze Code ist vor dem Umschalten geladen, auch was erst die Antwort braucht (Response, SecurityHeaders in
+// index.php). In einem frischen PHP-Prozess prüfen, weil im Testprozess längst alles geladen ist.
+$realApp = realpath(__DIR__ . '/../app');
+$prog = '$app = $argv[1]; require $app . "/bootstrap.php"; $before = count(array_filter(get_declared_classes(), static fn ($c) => str_starts_with($c, "Lichtkammer\\\\")));'
+    . '(new Lichtkammer\\Update\\Updater($app, sys_get_temp_dir(), sys_get_temp_dir()))->preloadCode();'
+    . '$want = []; foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($app . "/src", FilesystemIterator::SKIP_DOTS)) as $f) {'
+    . ' if (str_ends_with($f->getFilename(), ".php")) { $want[] = "Lichtkammer\\\\" . str_replace("/", "\\\\", substr($f->getPathname(), strlen($app . "/src/"), -4)); } }'
+    . '$have = array_flip(array_merge(get_declared_classes(), get_declared_interfaces(), get_declared_traits()));'
+    . '$miss = array_filter($want, static fn ($c) => !isset($have[$c])); echo $before < 50 ? "ok " : "zu viel vorher ", count($want), " ", implode(",", $miss);';
+$out = (string) shell_exec(PHP_BINARY . ' -d display_errors=1 -r ' . escapeshellarg($prog) . ' ' . escapeshellarg($realApp) . ' 2>&1');
+check('T5: preloadCode lädt jede Klasse aus app/src (auch SecurityHeaders, Response) in einem frischen Prozess: ' . trim($out), preg_match('/^ok (\d+) $/', trim($out) . ' ', $pm) === 1 && (int) $pm[1] > 50);
+
 // --- 3. Abbruch an jedem Schritt: weitermachen und zurückstellen ----------------------------------------------
 $points = [];
 $e = tw_new_env($tw, $pk);
@@ -506,6 +518,16 @@ $u->prepare($pk['new'], upd_ctx());
 check('nach einem Abbruch ist ein neuer Vorgang möglich', $u->active() !== null);
 tw_rrm($e['base']);
 
+// confirm räumt Datenbankkopien früherer Updates weg, die des laufenden Vorgangs bleibt
+$e = tw_new_env($tw, $pk);
+[$idc, $u] = tw_full($e, $pk['new']);
+$oldCopy = $e['data'] . '/update/db-vor-' . str_repeat('1', 16) . '.sqlite';
+file_put_contents($oldCopy, 'alt');
+$u->markMigrated($idc);
+$u->confirm($idc);
+check('confirm: Datenbankkopie eines früheren Updates ist weg, die eigene bleibt', !file_exists($oldCopy) && is_file($e['data'] . '/update/db-vor-' . $idc . '.sqlite'));
+tw_rrm($e['base']);
+
 // --- 10. A2: Selbstheilung in public/index.php --------------------------------------------------------------------------------
 $src = (string) file_get_contents(__DIR__ . '/../public/index.php');
 check('A2: index.php enthält die Prüfung vor dem Laden von app/', preg_match('~// BEGIN update-guard.*?// END update-guard~s', $src, $gm) === 1 && strpos($src, 'lk_update_guard(__DIR__') < strpos($src, "require \$appDir . '/bootstrap.php'"));
@@ -551,6 +573,17 @@ check('A2: manipulierte Kennung in pending.json schaltet nichts um', lk_update_g
 $pj['id'] = str_repeat('a', 16);
 file_put_contents($e['data'] . '/update/pending.json', json_encode($pj));
 check('A2: unbekannte (gültig geformte) Kennung ohne Sicherung schaltet nichts um', lk_update_guard($e['web'], $e['app'], TW_T0 + 5000) === null && is_dir($e['app'] . '/src'));
+tw_rrm($e['base']);
+
+// Rückschaltung scheitert (rename von app/ geht nicht): nicht still als erledigt melden, Zustand und Hinweisdatei bleiben
+[$e, $id, $u] = $guardEnv();
+mkdir($e['data'] . '/update/verworfen-' . $id . '-' . (TW_T0 + 601) . '/blockiert', 0700, true);
+$r = lk_update_guard($e['web'], $e['app'], TW_T0 + 601);
+check('A2: scheitert das Wegräumen von app/, bleibt alles stehen (kein Erfolg gemeldet, Hinweisdatei und Frist bleiben)', $r === null
+    && str_contains((string) file_get_contents($e['app'] . '/src/Config.php'), "'1.1.0'") && is_file($e['web'] . '/.lk-update') && is_file($e['data'] . '/update/pending.json')
+    && is_dir($e['data'] . '/update/alt-' . $id . '/app') && json_decode((string) file_get_contents($e['data'] . '/update/state.json'), true)['phase'] === 'getauscht');
+tw_rrm($e['data'] . '/update/verworfen-' . $id . '-' . (TW_T0 + 601));
+check('A2: beim nächsten Aufruf ohne Hindernis klappt es', lk_update_guard($e['web'], $e['app'], TW_T0 + 602) === 'neu_laden' && str_contains((string) file_get_contents($e['app'] . '/src/Config.php'), "'1.0.0'"));
 tw_rrm($e['base']);
 
 // Lücke: app/ fehlt (Abbruch zwischen den beiden rename), Frist noch nicht abgelaufen

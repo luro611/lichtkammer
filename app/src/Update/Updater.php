@@ -94,6 +94,30 @@ final class Updater
         return self::validId($id) && is_file($f) ? $f : null;
     }
 
+    /**
+     * T5: Lädt jede Klasse aus app/src, solange dort noch der Stand liegt, der diese Anfrage bedient. Sonst lädt der Autoloader
+     * nach dem Umschalten (oder Zurückstellen) Klassen, die erst die Antwort braucht (Response, SecurityHeaders in index.php),
+     * aus dem anderen Stand: Mischcode in einer Anfrage.
+     */
+    public function preloadCode(): void
+    {
+        $src = $this->appDir . '/src';
+        if (!is_dir($src)) {
+            return;
+        }
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($src, \FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            /** @var \SplFileInfo $f */
+            if (!$f->isFile() || $f->isLink() || !str_ends_with($f->getFilename(), '.php')) {
+                continue;
+            }
+            $rel = substr($f->getPathname(), strlen($src) + 1, -4);
+            if (preg_match('~^[A-Za-z0-9_/]+$~D', $rel) === 1) {
+                class_exists('Lichtkammer\\' . str_replace('/', '\\', $rel)); // über den Autoloader, auch Schnittstellen, Merkmale und Aufzählungen
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ 1. Prüfen und entpacken --------------
 
     /** @throws PackageRejected|UpdateFailed @return string Kennung des Vorgangs */
@@ -202,10 +226,8 @@ final class Updater
      */
     public function swap(string $id): array
     {
-        // T5: alle Klassen, die unten (auch nach dem Umschalten) vorkommen können, jetzt laden
-        foreach ([UpdateFailed::class, PackagePolicy::class, HtaccessBlock::class, Maintenance::class, Manifest::class, Signature::class, Version::class] as $c) {
-            class_exists($c);
-        }
+        // T5: den ganzen laufenden Code jetzt laden, auch was die Anfrage erst nach dem Umschalten braucht (Response, SecurityHeaders …)
+        $this->preloadCode();
         $lock = $this->lock();
         $siteLock = null;
         try {
@@ -351,6 +373,11 @@ final class Updater
             }
             $this->rrm($this->u . '/neu-' . $id);
             @unlink($this->u . '/paket-' . $id . '.zip');
+            foreach (scandir($this->u) ?: [] as $b) { // Datenbankkopien früherer Updates: sonst wächst update/ mit jedem Update um eine ganze Datenbank
+                if (preg_match('/^db-vor-[0-9a-f]{16}\.sqlite$/D', $b) === 1 && $b !== 'db-vor-' . $id . '.sqlite') {
+                    @unlink($this->u . '/' . $b);
+                }
+            }
             $this->log('bestaetigt', $id, []);
         } finally {
             $this->unlock($lock);
@@ -367,10 +394,7 @@ final class Updater
     {
         // Wie in swap() (T5): Wird aus dem neuen Stand zurückgestellt, liegt danach der ALTE Code in app/. Alles, was unten
         // gebraucht wird (auch Klassen, die der alte Stand gar nicht kennt), ist darum vorher geladen.
-        foreach ([UpdateFailed::class, PackageRejected::class, PackagePolicy::class, HtaccessBlock::class, Maintenance::class, Manifest::class,
-            Signature::class, Version::class, CheckResult::class, Context::class, DbRestore::class, UpdateService::class] as $c) {
-            class_exists($c);
-        }
+        $this->preloadCode();
         $lock = $this->lock();
         try {
             $s = $this->state();

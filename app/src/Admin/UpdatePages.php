@@ -330,14 +330,19 @@ trait UpdatePages
                 return $this->updateView($sess, ['error' => $err], 400);
             }
         }
+        if ($withDb) { // vor dem Code prüfen: scheitert das Rückspielen erst danach, läuft alter Code auf der neueren Datenbank
+            try {
+                DbRestore::verify($svc->dataDir(), (string) $bk);
+            } catch (UpdateFailed $e) {
+                return $this->updateView($sess, ['error' => UpdateService::text($e->reason, $e->detail) . ' Es wurde nichts zurückgestellt.'], 409);
+            }
+        }
         // Protokoll vor dem Rückspielen (danach ist dieses Protokoll ersetzt; die Zeile bleibt in der abgelegten Kopie und in update/log.jsonl)
         $this->auditLog('update_rolled_back', $sess, $withDb ? 'mode=beides' : 'mode=code', $req);
         if ($withDb) {
             $this->auditLog('update_db_restored', $sess, 'id=' . $id, $req);
         }
-        foreach ([DbRestore::class, UpdateService::class, UpdateFailed::class] as $c) {
-            class_exists($c);
-        }
+        $u->preloadCode(); // T5: alles laden, bevor der alte Stand zurückkommt (rollback() tut es auch; hier für DbRestore und updatePlain)
         $dataDir = $svc->dataDir();
         $now = $this->s->clock->now();
         try {

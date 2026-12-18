@@ -14,14 +14,15 @@ namespace Lichtkammer\Update;
 final class DbRestore
 {
     /**
+     * Alles, was vor dem Ersetzen stimmen muss (Sicherung da, in sich heil, Platz). Die Oberfläche ruft es VOR dem Zurückstellen
+     * des Codes auf: Scheitert das Rückspielen erst danach, läuft alter Code auf einer neueren Datenbank.
+     *
      * @throws UpdateFailed
-     * @return string Pfad der ersetzten Datenbank
      */
-    public static function restore(string $dataDir, string $backup, int $now): string
+    public static function verify(string $dataDir, string $backup): void
     {
         $dataDir = rtrim($dataDir, '/');
-        $live = $dataDir . '/lichtkammer.sqlite';
-        if (!is_file($backup) || is_link($backup) || !is_file($live)) {
+        if (!is_file($backup) || is_link($backup) || !is_file($dataDir . '/lichtkammer.sqlite')) {
             throw new UpdateFailed('db_rueckspielen', 'fehlt');
         }
         try { // die Sicherung muss in sich stimmen, bevor irgendetwas ersetzt wird
@@ -39,6 +40,17 @@ final class DbRestore
         if ($free !== false && $free < (int) filesize($backup) * 2 + 1048576) {
             throw new UpdateFailed('platz', 'Datenbank');
         }
+    }
+
+    /**
+     * @throws UpdateFailed
+     * @return string Pfad der ersetzten Datenbank
+     */
+    public static function restore(string $dataDir, string $backup, int $now): string
+    {
+        $dataDir = rtrim($dataDir, '/');
+        $live = $dataDir . '/lichtkammer.sqlite';
+        self::verify($dataDir, $backup);
         $suffix = '.vor-ruecksicherung-' . gmdate('Ymd-His', $now);
         $old = umask(0077);
         try {
