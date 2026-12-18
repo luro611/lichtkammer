@@ -2,7 +2,7 @@
 
 Schlankes Open-Source-Foto-CMS für ausschließlich eigene Bilder. PHP 8.3+ und SQLite, keine Datenbank, kein Composer und kein SSH auf dem Server nötig. Öffentliche Seiten werden als fertiges HTML ausgeliefert.
 
-**Stand:** Version 0.1.0-rc1 (Probelauf des Release-Ablaufs); Funktionsumfang siehe `CHANGELOG.md`.
+**Stand:** Version 1.0.0; Funktionsumfang siehe `CHANGELOG.md`.
 
 Lizenz: AGPL-3.0-or-later (siehe `LICENSE`).
 
