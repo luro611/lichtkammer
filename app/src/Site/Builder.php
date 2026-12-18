@@ -227,6 +227,8 @@ final class Builder
             }
             $this->activate($id);
             $this->prune();
+            // Merker für das Hinweisband nach einem Update (Entwurf 15, 10.2): mit welcher Programmversion zuletzt gebaut wurde
+            $this->db->run("INSERT INTO meta(k, v) VALUES('built_version', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", [\Lichtkammer\Update\UpdateService::running()]);
             return ['ok' => true, 'id' => $id, 'error' => '', 'code' => ''];
         } catch (\Throwable $t) {
             error_log('Lichtkammer: Veröffentlichen: ' . $t::class . ': ' . $t->getMessage());

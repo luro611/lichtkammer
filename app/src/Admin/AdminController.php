@@ -30,6 +30,7 @@ final class AdminController
     use RestorePages;
     use BackupPages;
     use SystemPages;
+    use UpdatePages;
     use VariantPages;
 
     private readonly Router $router;
@@ -156,6 +157,13 @@ final class AdminController
         $r('POST', '/admin/sicherung/paket', 'backupPackage', false, 'admin');
         $r('GET', '/admin/sicherung/originale', 'backupPart', false, 'admin');
         $r('GET', '/admin/sicherung/original/{id}', 'backupOriginal', false, 'admin');
+        $r('GET', '/admin/update', 'updatePage', false, 'admin');
+        $r('POST', '/admin/update/hochladen', 'updateUpload', false, 'admin');
+        $r('POST', '/admin/update/starten', 'updateStart', false, 'admin');
+        $r('POST', '/admin/update/schritt', 'updateStep', false, 'admin');
+        $r('POST', '/admin/update/bauen', 'updateBuild', false, 'admin');
+        $r('POST', '/admin/update/abbrechen', 'updateCancel', false, 'admin');
+        $r('POST', '/admin/update/zurueck', 'updateRollback', false, 'admin');
         $r('GET', '/admin/system', 'systemPage', false, 'admin');
         $r('GET', '/admin/varianten', 'variantsPage', false, 'admin');
         $r('POST', '/admin/varianten/schritt', 'variantsStep', false, 'admin');
@@ -270,6 +278,12 @@ final class AdminController
         }
         $b = Preflight::warnings($this->config, $this->s->dataDir);
         $b = array_merge($b, $this->s->enrollment->tokenWarnings());
+        $us = $this->updateSvc();
+        if ($us->needsRebuild($this->s->builder->current() !== null)) { // Entwurf 15, 10.2 A: Update eingespielt, Seite noch nicht neu gebaut
+            $b[] = $this->siteDirty()
+                ? 'Update fertig. ' . $this->dirtyCount() . ' gespeicherte Änderung(en) warten noch, darum wurde nicht automatisch veröffentlicht. Beim nächsten Veröffentlichen kommt auch das Update bei den Besuchern an: Seiten → Veröffentlichen (/admin/veroeffentlichen).'
+                : 'Nach dem Update neu veröffentlichen: Die öffentlichen Seiten wurden noch nicht mit der neuen Version erzeugt. Bitte Seiten → Veröffentlichen (/admin/veroeffentlichen) ausführen.';
+        }
         if ($sess['role'] === 'admin') {
             $pend = (new \Lichtkammer\Backup\Restore($this->config))->pendingOriginals();
             if ($pend > 0) {

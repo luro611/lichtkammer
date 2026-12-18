@@ -16,7 +16,32 @@ final class Request
         private readonly array $post = [],
         private readonly array $cookies = [],
         private readonly ?string $body = null,
+        /** @var array<string,mixed> $_FILES */
+        private readonly array $files = [],
+        /** Nur Tests: Dateien gelten als hochgeladen, auch wenn PHP sie nicht selbst angenommen hat. */
+        private readonly bool $filesTrusted = false,
     ) {
+    }
+
+    /**
+     * Eine hochgeladene Datei (Formularfeld): temporärer Pfad und Größe, oder null, wenn keine (gültige) Datei kam.
+     * Es zählt nur, was PHP selbst angenommen hat (is_uploaded_file); der Dateiname des Absenders wird nie benutzt.
+     *
+     * @return array{tmp:string,size:int,error:int}|null
+     */
+    public function uploadedFile(string $key): ?array
+    {
+        $f = $this->files[$key] ?? null;
+        if (!is_array($f) || !is_string($f['tmp_name'] ?? null) || !is_int($f['error'] ?? null) || !is_int($f['size'] ?? null)) {
+            return null; // auch Felder mit mehreren Dateien (Listen) gelten nicht
+        }
+        if ($f['error'] !== UPLOAD_ERR_OK) {
+            return ['tmp' => '', 'size' => $f['size'], 'error' => $f['error']];
+        }
+        if ($f['tmp_name'] === '' || !($this->filesTrusted || is_uploaded_file($f['tmp_name']))) {
+            return null;
+        }
+        return ['tmp' => $f['tmp_name'], 'size' => $f['size'], 'error' => 0];
     }
 
     public function method(): string

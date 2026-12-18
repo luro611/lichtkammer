@@ -365,6 +365,12 @@ final class Updater
      */
     public function rollback(string $id): array
     {
+        // Wie in swap() (T5): Wird aus dem neuen Stand zurückgestellt, liegt danach der ALTE Code in app/. Alles, was unten
+        // gebraucht wird (auch Klassen, die der alte Stand gar nicht kennt), ist darum vorher geladen.
+        foreach ([UpdateFailed::class, PackageRejected::class, PackagePolicy::class, HtaccessBlock::class, Maintenance::class, Manifest::class,
+            Signature::class, Version::class, CheckResult::class, Context::class, DbRestore::class, UpdateService::class] as $c) {
+            class_exists($c);
+        }
         $lock = $this->lock();
         try {
             $s = $this->state();

@@ -74,6 +74,12 @@ final class Config
         return $out;
     }
 
+    /** Namen der gesetzten Einstellungen (nie die Werte). @return list<string> */
+    public function keys(): array
+    {
+        return array_map('strval', array_keys($this->values));
+    }
+
     public function get(string $key, string $default = ''): string
     {
         return $this->values[$key] ?? $default;

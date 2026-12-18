@@ -54,6 +54,8 @@ final class TestBrowser
     /** @var array<string,string> */
     public array $jar = [];
     public ?Response $last = null;
+    /** @var array<string,mixed> hochgeladene Dateien für die nächste Anfrage (wie $_FILES); gelten im Test als von PHP angenommen */
+    public array $files = [];
 
     public function __construct(private readonly App $app, private readonly Config $config, public string $ip = '203.0.113.7', public bool $https = true)
     {
@@ -66,7 +68,7 @@ final class TestBrowser
         if ($this->https) {
             $server['HTTPS'] = 'on';
         }
-        $req = new Request($server, $this->config, $post, $this->jar, $body);
+        $req = new Request($server, $this->config, $post, $this->jar, $body, $this->files, true);
         $resp = $this->app->handle($req);
         foreach ($resp->cookies as $c) {
             $first = explode(';', $c)[0];

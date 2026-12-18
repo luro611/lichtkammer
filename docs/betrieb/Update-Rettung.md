@@ -1,6 +1,6 @@
 # Update im Admin: Rettung und Ablauf (für Betreiber)
 
-Stand 18.12.2026 (Block 2, Entwurf 15 Abschnitt 10, Punkte T1 bis T6, A1 bis A4). Das Update im Admin hat noch keine Oberfläche (Block U4); dieses Dokument beschreibt, was der Tausch auf dem Server tut und wie man ihn per FTP rückgängig macht.
+Stand 18.12.2026 (Block 2, Entwurf 15 Abschnitt 10, Punkte T1 bis T6, A1 bis A4). Die Oberfläche steht unter Verwaltung → Update (Block U4, nur Administratoren); dieses Dokument beschreibt, was der Tausch auf dem Server tut und wie man ihn per FTP rückgängig macht.
 
 ## Was wo liegt
 
@@ -27,7 +27,7 @@ Alles Vorbereitete liegt **außerhalb des Webroots** im Daten-Ordner (`LK_DATA_D
 
 1. **Meist nichts tun:** Läuft der neue Stand nicht an, schaltet `index.php` nach 10 Minuten (bei fehlendem `app/` sofort) auf den alten Code zurück. Die Datenbank bleibt, wie sie ist.
 2. **Von Hand per FTP**, wenn auch das nicht greift: Im Webroot `app` umbenennen; `update/alt-<Kennung>/app` an die Stelle von `app` legen; aus `update/alt-<Kennung>/public` die Dateien `index.php` und `.htaccess` (und bei Bedarf `assets/`) in den Webroot zurücklegen. Die Kennung steht in `update/state.json`.
-3. **Datenbank:** Wurde schon migriert und der alte Code läuft nicht mit der neueren Datenbank (im Änderungsverlauf als „nicht rückwärtsverträglich“ genannt), steht die Kopie `update/db-vor-<Kennung>.sqlite` bereit. Sie wird **nie automatisch** eingespielt: Eingaben seit dem Update gingen dabei verloren. Das Einspielen ist eine eigene, bestätigte Funktion (noch nicht gebaut).
+3. **Datenbank:** Wurde schon migriert und der alte Code läuft nicht mit der neueren Datenbank (im Änderungsverlauf als „nicht rückwärtsverträglich“ genannt), steht die Kopie `update/db-vor-<Kennung>.sqlite` bereit. Sie wird **nie automatisch** eingespielt: Eingaben seit dem Update gingen dabei verloren. Das Einspielen gibt es nur im Rückweg unter Verwaltung → Update („Code und Datenbank zurück“, mit Passwort und Code, nach ausdrücklicher Bestätigung). Die ersetzte Datenbank bleibt als `lichtkammer.sqlite.vor-ruecksicherung-<Zeit>` im Datenordner liegen, alle Sitzungen werden beendet. Von Hand: Datei `update/db-vor-<Kennung>.sqlite` an die Stelle von `lichtkammer.sqlite` kopieren (vorher die Seite sperren; die Dateien `…-wal`/`…-shm` daneben entfernen).
 
 ## Was das Update nie anfasst
 

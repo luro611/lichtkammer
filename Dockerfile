@@ -27,7 +27,8 @@ COPY public ./public
 COPY LICENSE NOTICE /usr/share/doc/lichtkammer/
 
 # Daten, Originale und erzeugte Bilder liegen in Volumes außerhalb des Webroots.
-ENV LK_DATA_DIR=/var/lib/lichtkammer/data \
+ENV LK_RUNTIME=docker \
+    LK_DATA_DIR=/var/lib/lichtkammer/data \
     LK_ORIGINALS_DIR=/var/lib/lichtkammer/originals \
     LK_MEDIA_DIR=/var/www/html/public/media
 RUN mkdir -p /var/lib/lichtkammer/data /var/lib/lichtkammer/originals /var/www/html/public/media \

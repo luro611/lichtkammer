@@ -94,7 +94,7 @@ require $appDir . '/bootstrap.php';
 
 $config = Config::load($appDir, __DIR__, getenv() ?: []);
 $cookies = array_filter($_COOKIE, 'is_string');
-$request = new Request($_SERVER, $config, $_POST, $cookies);
+$request = new Request($_SERVER, $config, $_POST, $cookies, null, $_FILES);
 $view = new View($appDir . '/templates', $config);
 
 ini_set('display_errors', $config->isDebug() ? '1' : '0');
