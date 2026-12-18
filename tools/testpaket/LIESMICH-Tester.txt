@@ -1,7 +1,7 @@
 LICHTKAMMER – Testpaket für Tester
 ==================================
 
-Vorabversion @VERSION@. Nicht für den Echtbetrieb. Lizenz: AGPL-3.0-or-later (Dateien LICENSE und NOTICE).
+Version @VERSION@. Lizenz: AGPL-3.0-or-later (Dateien LICENSE und NOTICE).
 
 Was ist das?
 ------------

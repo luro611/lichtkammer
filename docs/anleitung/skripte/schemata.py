@@ -62,7 +62,7 @@ def ablauf(o):
 def zip_aufbau(o):
     s = Svg(900, 330)
     s.text(450, 36, "Inhalt des Zip-Archivs", 26, INK, SERIF, 400, "middle")
-    rows = [(0, "lichtkammer-0.1.0-rc1/", "", False), (1, "app/", "das Programm (gesperrt), nach /app hochladen", True), (1, "public/", "die Webseite, in den Webroot hochladen", True),
+    rows = [(0, "lichtkammer-1.0.0/", "", False), (1, "app/", "das Programm (gesperrt), nach /app hochladen", True), (1, "public/", "die Webseite, in den Webroot hochladen", True),
             (1, ".env.example", "Vorlage, wird zu app/.env", False), (1, "Docker-Dateien", "Dockerfile, compose.yaml, docker/: nur für Docker (Kapitel 3), nicht hochladen", False), (1, "INSTALL.txt, LICENSE, NOTICE, README.md, VERSION", "", False)]
     tree(s, 40, 90, rows, 16)
     s.rect(40, 290, 820, 1, LINE)
@@ -157,7 +157,7 @@ def ftp(o):
     s.rect(30, 56, 840, 34, SOFT, LINE); s.text(46, 78, "Verbindung: FTPS (verschlüsselt) · Host · Benutzer · Passwort", 13, MUTED, MONO)
     s.text(50, 116, "Dein Rechner", 14, ACC, SANS, 700); s.text(470, 116, "Server (Webroot der Domain)", 14, ACC, SANS, 700)
     s.line(450, 98, 450, 396, LINE)
-    for i, (n, a) in enumerate([("lichtkammer-0.1.0-rc1/", False), ("  app/", True), ("  public/", True), ("  .env.example", False), ("  INSTALL.txt", False)]):
+    for i, (n, a) in enumerate([("lichtkammer-1.0.0/", False), ("  app/", True), ("  public/", True), ("  .env.example", False), ("  INSTALL.txt", False)]):
         s.text(50, 146 + i * 28, n, 14, ACC if a else INK, MONO)
     for i, (n, a) in enumerate([("index.php", False), ("admin/  assets/  media/", False), ("app/", True), ("  .env", True)]):
         s.text(470, 146 + i * 28, n, 14, ACC if a else INK, MONO)
