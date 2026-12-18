@@ -417,6 +417,9 @@ trait MediaPages
                 }
                 return $this->done($back, $n > 0 ? 'added' : 'nothing', $n);
             case 'papierkorb':
+                if ($req->input('bestaetigt') !== '1' && ($c = $this->photoUsageConfirm($sess, $ids, $back)) !== null) {
+                    return $c;
+                }
                 $n = $this->s->catalog->trash($ids);
                 if ($n > 0) {
                     $this->auditLog('photos_trashed', $sess, 'count=' . $n, $req);
@@ -424,6 +427,39 @@ trait MediaPages
                 return $this->done($back, $n > 0 && $this->s->builder->isLive($ids) ? 'trashed_live' : 'trashed', $n);
         }
         return $this->done($back, 'nothing');
+    }
+
+    /**
+     * Bestätigung vor dem Papierkorb, wenn Fotos in Galerien, Seiten oder auf der Startseite stehen (Entwurf 16 F). Ändert nichts, nur eine Antwort auf den POST.
+     *
+     * @param list<int> $ids
+     */
+    private function photoUsageConfirm(?array $sess, array $ids, string $back): ?Response
+    {
+        $usage = new \Lichtkammer\Media\Usage($this->s->db, $this->s->builder);
+        $rows = [];
+        $more = 0;
+        foreach ($ids as $id) {
+            $ph = $this->s->db->one('SELECT id, title, original_name FROM photos WHERE id = ? AND deleted_at IS NULL', [$id]);
+            $uses = $ph === null ? [] : $usage->forPhoto((int) $id);
+            if ($uses === []) {
+                continue;
+            }
+            if (count($rows) >= 50) {
+                $more++;
+                continue;
+            }
+            $rows[] = ['name' => (string) ($ph['title'] !== '' ? $ph['title'] : $ph['original_name']), 'uses' => array_map(static fn(array $u): string => $u['label'], array_slice($uses, 0, 20)), 'live' => false];
+        }
+        if ($rows === []) {
+            return null;
+        }
+        $this->dirtyHandled = true;
+        return $this->page('admin/medien_confirm', [
+            'title' => 'Noch verwendet', 'action' => '/admin/fotos/mehrfach', 'what' => 'Du willst Fotos in den Papierkorb legen.',
+            'note' => 'Folgende Fotos stehen noch in Galerien, Seiten oder auf der Startseite. Im Papierkorb sind sie 30 Tage lang zurückholbar, aber bis dahin fehlen sie dort.',
+            'rows' => $rows, 'more' => $more, 'fields' => ['aktion' => 'papierkorb', 'ids' => array_map('strval', $ids), 'zurueck' => $back], 'cancel' => $back,
+        ], 200, $sess);
     }
 
     /** @param list<int> $ids */

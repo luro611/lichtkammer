@@ -199,7 +199,7 @@ check('Ausliefern: läuft ohne Schlüssel und ohne Datenbankzugriff', $bare->get
 $m['clock']->advance(120);
 $svc->galleries->update($g1, 'Island 2022', 'Neu', true, null);
 $svc->catalog->trash([$p2]);
-$trashLive = $b->post('/admin/fotos/mehrfach', ['_csrf' => $csrf, 'aktion' => 'papierkorb', 'ids' => [(string) $p1], 'zurueck' => '/admin/fotos']);
+$trashLive = $b->post('/admin/fotos/mehrfach', ['_csrf' => $csrf, 'aktion' => 'papierkorb', 'ids' => [(string) $p1], 'zurueck' => '/admin/fotos', 'bestaetigt' => '1']);
 check('Papierkorb: Hinweis, wenn das Foto live sichtbar ist', str_contains($trashLive->headers['Location'] ?? '', 'm=trashed_live'));
 $svc->catalog->restore([$p1]);
 $db->run('UPDATE photos SET exif_json = ? WHERE id = ?', [json_encode(['camera' => 'KameraX', 'lens' => 'LinseY', 'aperture' => 'f/2.8', 'exposure' => '1/250 s', 'iso' => '400', 'focal_length' => '35 mm', 'gps' => '52.5,13.4', 'software' => 'GEHEIMSOFT']), $p1]); // Wiederherstellen liest EXIF neu

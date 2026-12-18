@@ -228,7 +228,9 @@ $db->run("DELETE FROM photos WHERE token LIKE 'fill%'");
 // --- Papierkorb ---
 $variantFiles = array_map(fn (array $v): string => $m['config']->mediaDir() . '/' . $v['path'], $db->all('SELECT path FROM photo_variants WHERE photo_id = ?', [$p3]));
 check('Papierkorb: Vorher sind Varianten da', $variantFiles !== [] && is_file($variantFiles[0]));
-$tr = $b->request('POST', '/admin/fotos/mehrfach', ['_csrf' => $csrf, 'aktion' => 'papierkorb', 'zurueck' => '/admin/fotos', 'ids' => [(string) $p3]]);
+$conf = $b->request('POST', '/admin/fotos/mehrfach', ['_csrf' => $csrf, 'aktion' => 'papierkorb', 'zurueck' => '/admin/fotos', 'ids' => [(string) $p3]]);
+check('Papierkorb: benutztes Foto → Bestätigungsseite mit Galerie, noch nichts gelöscht', $conf->status === 200 && str_contains($conf->body, 'data-used-list') && str_contains($conf->body, 'Galerie „') && $db->value('SELECT deleted_at FROM photos WHERE id = ?', [$p3]) === null);
+$tr = $b->request('POST', '/admin/fotos/mehrfach', ['_csrf' => $csrf, 'aktion' => 'papierkorb', 'zurueck' => '/admin/fotos', 'ids' => [(string) $p3], 'bestaetigt' => '1']);
 check('Papierkorb: Foto markiert, Original bleibt', $tr->status === 303 && $db->value('SELECT deleted_at FROM photos WHERE id = ?', [$p3]) !== null
     && $sha($p3) === $origHash[$p3]);
 $gone = true;
