@@ -145,9 +145,12 @@ check('Vorschau live: Skript-Adressen und HTML in Blöcken kommen nicht roh in d
 check('Vorschau live: Fehlerseiten tragen ebenfalls die strenge CSP', str_contains((string) ($ru->headers['Content-Security-Policy'] ?? ''), "default-src 'none'") && ($ru->headers['X-Frame-Options'] ?? '') === 'SAMEORIGIN');
 check('Vorschau live: auch die Fehlfälle schreiben nichts', $snapshot() === $before);
 check('Prüfung 42 N3: Fehlerseiten tragen data-lk-fehler (der Editor zeigt die Meldung oben statt „Aktualisiert“), normale Vorschau nicht', str_contains($ru->body, '<body data-lk-fehler>') && str_contains($live($b, ['blocks' => '', 'ziel' => "page:$pgId"])->body, 'data-lk-fehler') && !str_contains($r->body, 'data-lk-fehler'));
-// Ratenbegrenzung (300 je 15 Minuten und Konto)
+// Galerien-Blöcke: höchstens 3 (Prüfung 43 N3)
+$gal = fn(int $n) => $J(array_fill(0, $n, ['t' => 'galleries', 'title' => 'G', 'limit' => 0]));
+check('Vorschau live: 3 Galerien-Blöcke gehen, 4 werden abgelehnt (422)', $live($b, ['blocks' => $gal(3), 'ziel' => "page:$pgId"])->status === 200 && $live($b, ['blocks' => $gal(4), 'ziel' => "page:$pgId"])->status === 422);
+// Ratenbegrenzung (600 je 15 Minuten und Konto)
 $lim = null;
-for ($i = 0; $i < 310 && $lim === null; $i++) {
+for ($i = 0; $i < 610 && $lim === null; $i++) {
     $x = $live($ed, ['blocks' => $J([['t' => 'text', 'text' => 'x']]), 'ziel' => "page:$pgId"], $csrfEd);
     if ($x->status === 429) {
         $lim = $x;

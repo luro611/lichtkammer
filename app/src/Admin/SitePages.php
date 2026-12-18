@@ -476,7 +476,7 @@ trait SitePages
      */
     public function previewLive(Request $req, array $p, ?array $sess): Response
     {
-        $g = $this->s->limiter->gate([['kind' => 'preview_live', 'key' => $this->s->limiter->key('preview_live', (string) (int) $sess['user_id']), 'lock' => 300, 'delay' => false]], false, 1, 1);
+        $g = $this->s->limiter->gate([['kind' => 'preview_live', 'key' => $this->s->limiter->key('preview_live', (string) (int) $sess['user_id']), 'lock' => 600, 'delay' => false]], false, 1, 1);
         if (!$g['ok']) {
             return $this->previewFrame('Zu viele Aktualisierungen in kurzer Zeit. In etwa ' . max(1, (int) ceil($g['retry'] / 60)) . ' Minute(n) geht es weiter.', 429)->withHeaders(['Retry-After' => (string) max(1, $g['retry'])]);
         }
@@ -494,6 +494,10 @@ trait SitePages
             $list = Blocks::parse($raw, $this->s->db, $home);
         } catch (MediaException $e) {
             return $this->previewFrame('Vorschau nicht möglich: ' . $e->getMessage(), 422);
+        }
+        // Prüfung 43 N3: Jeder Galerien-Block gibt alle Galerien aus; viele davon würden aus kleiner Eingabe eine riesige Antwort machen.
+        if (count(array_filter($list, static fn($b) => ($b['t'] ?? '') === 'galleries')) > 3) {
+            return $this->previewFrame('Vorschau nicht möglich: Mehr als 3 Galerien-Blöcke auf einer Seite zeigt die Vorschau nicht.', 422);
         }
         $r = $this->s->builder->renderer(true, '/admin/vorschau');
         if ($home) {
