@@ -1,0 +1,9 @@
+{
+  "key_id": "platzhalter-release",
+  "min_from": "1.0.0",
+  "revoke_below": "1.0.0",
+  "min_php": "8.3",
+  "extensions": ["pdo_sqlite", "sodium", "zip", "intl"],
+  "requires_env": ["LK_APP_KEY", "LK_BASE_URL", "LK_DATA_DIR", "LK_ORIGINALS_DIR"],
+  "backward_compatible_db": true
+}

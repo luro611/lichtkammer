@@ -26,6 +26,14 @@ mv "$TMP/$NAME/tools/INSTALL.txt" "$TMP/$NAME/INSTALL.txt"
 rmdir "$TMP/$NAME/tools"
 echo "$VERSION" > "$TMP/$NAME/VERSION"
 
+# MANIFEST.json für „Update im Admin“ (Entwurf 15, 10.10): Dateiliste mit SHA-256, Zeitstempel = Commit (reproduzierbar).
+# Die Signatur (MANIFEST.sig) kommt später von Hand: tools/release-sign.sh sign dist/$NAME.zip --key …
+if command -v php >/dev/null 2>&1; then
+  php tools/release-sign.php manifest "$TMP/$NAME" "$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)" >/dev/null
+else
+  echo "Hinweis: php fehlt, das Paket enthält kein MANIFEST.json (Update im Admin geht damit nicht)." >&2
+fi
+
 if (( PRUEFEN )); then
   bad=$(cd "$TMP/$NAME" && find . \( -name '.env' -o -name '*.sqlite' -o -name '*.sqlite3' -o -name '*.db' -o -name '*.pem' -o -name '*.key' -o -name '.DS_Store' \) -print; \
         find . -path './data/*' -o -path './originals/*' -o -path './tests/*' -o -path './docs/*' -o -path './deploy/*' -o -path './public/media/*' ! -name '.htaccess' 2>/dev/null | grep -v '^./public/media/.htaccess$' || true)
