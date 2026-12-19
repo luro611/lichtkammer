@@ -562,7 +562,7 @@ foreach ($it as $f) {
     $z->addFile($f->getPathname(), 'lichtkammer-1.1.0/' . substr($f->getPathname(), strlen($pk2) + 1));
 }
 $z->close();
-[$rs, $so, $se] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--passfile', $pf], $env);
+[$rs, $so, $se] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--passfile', $pf, '--selbst-pruefen'], $env);
 check('Werkzeug: sign hängt die Signatur an und schreibt die Prüfsumme', $rs === 0 && str_contains($so, 'Signiert mit w-release') && is_file($zp . '.sha256') && trim((string) file_get_contents($zp . '.sha256')) === hash_file('sha256', $zp) . '  echt.zip');
 $wKeys = ['w-release' => $kj['public']];
 $okTool = (new PackageChecker($wKeys, $rootKeys))->check($zp, upd_ctx());
@@ -579,17 +579,17 @@ check('Werkzeug: Geheimschlüssel erscheint nirgends in der Ausgabe', !str_conta
 $pfWrong = $u . '/pass-falsch.txt';
 file_put_contents($pfWrong, "Eine-andere-Passphrase\n");
 chmod($pfWrong, 0600);
-[$rw, , $ew] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--passfile', $pfWrong], $env);
+[$rw, , $ew] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--passfile', $pfWrong, '--selbst-pruefen'], $env);
 check('Werkzeug: falsche Passphrase wird abgelehnt', $rw !== 0 && str_contains($ew, 'Falsche Passphrase'));
-[$rk] = $tool(['sign', $zp, '--key', $kd . '/gibt-es-nicht.key', '--passfile', $pf], $env);
+[$rk] = $tool(['sign', $zp, '--key', $kd . '/gibt-es-nicht.key', '--passfile', $pf, '--selbst-pruefen'], $env);
 check('Werkzeug: fehlende Schlüsseldatei wird abgelehnt', $rk !== 0);
 // key_id im Manifest passt nicht zum Schlüssel
 [$rg, , $eg] = $tool(['keygen', 'release', 'andere-id', '--passfile', $pf], $env);
-[$rm, , $em] = $tool(['sign', $zp, '--key', $kd . '/andere-id.key', '--passfile', $pf], $env);
+[$rm, , $em] = $tool(['sign', $zp, '--key', $kd . '/andere-id.key', '--passfile', $pf, '--selbst-pruefen'], $env);
 check('Werkzeug: key_id des Manifests muss zum Schlüssel passen', $rg === 0 && $rm !== 0 && str_contains($em, 'key_id'));
 // Wurzelsignatur
 [$rr1] = $tool(['keygen', 'root', 'w-wurzel', '--passfile', $pf], $env);
-[$rr2, $ro] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--root-key', $kd . '/w-wurzel.key', '--passfile', $pf], $env);
+[$rr2, $ro] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--root-key', $kd . '/w-wurzel.key', '--passfile', $pf, '--selbst-pruefen'], $env);
 $rkj = json_decode((string) file_get_contents($kd . '/w-wurzel.key'), true);
 $withRoot = (new PackageChecker($wKeys, ['w-wurzel' => $rkj['public']]));
 $changed = upd_ctx(['keyhash' => hash('sha256', 'andere Liste')]);
@@ -599,9 +599,35 @@ $pfRoot = $u . '/pass-wurzel.txt';
 file_put_contents($pfRoot, "Andere-Wurzel-Passphrase-456\n");
 chmod($pfRoot, 0600);
 [$rs1] = $tool(['keygen', 'root', 'w-wurzel2', '--passfile', $pfRoot], $env);
-[$rs2, , $es2] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--root-key', $kd . '/w-wurzel2.key', '--passfile', $pf], $env);
-[$rs3] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--root-key', $kd . '/w-wurzel2.key', '--passfile', $pf, '--root-passfile', $pfRoot], $env);
+[$rs2, , $es2] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--root-key', $kd . '/w-wurzel2.key', '--passfile', $pf, '--selbst-pruefen'], $env);
+[$rs3] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--root-key', $kd . '/w-wurzel2.key', '--passfile', $pf, '--root-passfile', $pfRoot, '--selbst-pruefen'], $env);
 check('Werkzeug: Wurzelschlüssel mit eigener Passphrase: mit der Release-Passphrase nicht zu öffnen, mit --root-passfile ja', $rs1 === 0 && $rs2 !== 0 && str_contains($es2, 'Falsche Passphrase') && $rs3 === 0);
+
+// F7 (Bericht 54): sign prüft das fertige Zip mit dem PackageChecker; bei Ablehnung bleibt das Zip unverändert
+$zf = $u . '/f7.zip';
+copy($u . '/echt.zip', $zf);
+$za = new ZipArchive();
+$za->open($zf);
+$za->deleteName('lichtkammer-1.1.0/MANIFEST.sig');
+$za->deleteName('lichtkammer-1.1.0/MANIFEST.root.sig');
+$za->close();
+$before = hash_file('sha256', $zf);
+[$f1, , $fe1] = $tool(['sign', $zf, '--key', $kd . '/w-release.key', '--passfile', $pf], $env);
+check('F7: ohne --selbst-pruefen prüft sign gegen PublicKey.php (Platzhalter) und lehnt ab, Zip unverändert, keine Prüfsumme',
+    $f1 !== 0 && str_contains($fe1, 'Der Prüfer lehnt das fertige Paket ab') && hash_file('sha256', $zf) === $before && !is_file($zf . '.signiert-tmp'));
+// Paket mit veraltetem Manifest (Datei nach dem Manifest geändert)
+$za = new ZipArchive();
+$za->open($zf);
+$za->addFromString('lichtkammer-1.1.0/app/neu-nach-manifest.txt', 'x');
+$za->addFromString('lichtkammer-1.1.0/app/src/Config.php', '<?php // geändert nach dem Manifest');
+$za->close();
+$before = hash_file('sha256', $zf);
+[$f2, , $fe2] = $tool(['sign', $zf, '--key', $kd . '/w-release.key', '--passfile', $pf, '--selbst-pruefen'], $env);
+check('F7: veraltetes Manifest wird beim Signieren abgelehnt und nicht signiert', $f2 !== 0 && str_contains($fe2, 'lehnt das fertige Paket ab') && hash_file('sha256', $zf) === $before);
+$za = new ZipArchive();
+$za->open($zf);
+check('F7: abgelehntes Zip enthält keine Signatur', $za->locateName('lichtkammer-1.1.0/MANIFEST.sig') === false);
+$za->close();
 // Entscheidung 19.12.2026 (Bericht 54 F3, Option A): Wurzelsignatur auch für den Vertrauenskern (Update-Klassen, index.php, bootstrap.php)
 $coreOld = [
     'app/src/Update/PublicKey.php' => hash('sha256', UPD_KEYFILE),

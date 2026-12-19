@@ -8,7 +8,12 @@ declare(strict_types=1);
  *
  *   keygen <release|root> <key_id>      neues Schlüsselpaar; Datei <key_id>.key im Schlüsselordner
  *   manifest <Paketordner> <ISO-Zeit>   schreibt <Paketordner>/MANIFEST.json (braucht keinen Schlüssel)
- *   sign <zip> --key DATEI [--root-key DATEI]   hängt MANIFEST.sig (und MANIFEST.root.sig) an das Zip
+ *   sign <zip> --key DATEI [--root-key DATEI] [--vorgaenger ZIP] [--selbst-pruefen]
+ *        hängt MANIFEST.sig (und MANIFEST.root.sig) an das Zip und prüft das fertige Zip mit dem PackageChecker
+ *        (Bericht 54 F7), so wie es eine Installation täte: gegen die festen Schlüssel aus PublicKey.php. Abgelehnt = Abbruch,
+ *        das Zip bleibt unverändert. --vorgaenger <Zip der Vorgängerversion> prüft zusätzlich, ob die Wurzelsignatur nötig
+ *        ist (Schlüsselliste oder Vertrauenskern geändert); ohne ihn nur ein Hinweis. --selbst-pruefen nimmt statt PublicKey.php
+ *        die öffentlichen Teile der Signierschlüssel (nur Tests).
  * Passphrase: verdeckte Eingabe oder --passfile DATEI (Datei außerhalb des Repositories, Rechte 600).
  * Schlüsselordner: $LK_SIGN_DIR oder ~/.lichtkammer-update
  */
@@ -18,7 +23,13 @@ require __DIR__ . '/../app/bootstrap.php';
 use Lichtkammer\Auth\Schema;
 use Lichtkammer\Update\Manifest;
 use Lichtkammer\Update\ManifestBuilder;
+use Lichtkammer\Update\Context;
+use Lichtkammer\Update\PackageChecker;
+use Lichtkammer\Update\PackageRejected;
+use Lichtkammer\Update\PublicKey;
 use Lichtkammer\Update\Signature;
+use Lichtkammer\Update\TrustCore;
+use Lichtkammer\Update\Version;
 
 const KEY_FORMAT = 1;
 
@@ -110,13 +121,83 @@ function loadKey(string $file, string $pass): array
     return ['key_id' => (string) $j['key_id'], 'public' => (string) $j['public'], 'secret' => $sk];
 }
 
+/**
+ * Prüft das fertige Zip wie eine Installation (Bericht 54 F7).
+ * Der Stand der "installierten" Version kommt aus dem Manifest (min_from) und, falls gegeben, aus dem Vorgänger-Zip.
+ * @throws PackageRejected
+ */
+function checkFinished(string $zipFile, Manifest $m, string $relPub, ?string $rootPub, array $opt, string $repo): void
+{
+    $self = isset($opt['selbst-pruefen']);
+    $checker = $self
+        ? new PackageChecker([$m->keyId => $relPub], $rootPub !== null ? ['selbst-wurzel' => $rootPub] : [])
+        : PackageChecker::standard();
+    $keyHash = null;
+    $core = null;
+    $tmp = null;
+    if (isset($opt['vorgaenger'])) {
+        $pz = new ZipArchive();
+        if (!is_file($opt['vorgaenger']) || $pz->open($opt['vorgaenger']) !== true) {
+            fail('--vorgaenger: Zip nicht lesbar.');
+        }
+        $tmp = sys_get_temp_dir() . '/lk-vorgaenger-' . bin2hex(random_bytes(6));
+        mkdir($tmp, 0700);
+        $pz->extractTo($tmp); // eigenes, vertrauenswürdiges Release-Zip
+        $pz->close();
+        $dirs = glob($tmp . '/*', GLOB_ONLYDIR) ?: [];
+        if (count($dirs) !== 1) {
+            fail('--vorgaenger: unerwarteter Aufbau.');
+        }
+        $h = @hash_file('sha256', $dirs[0] . '/app/src/Update/PublicKey.php');
+        $keyHash = $h === false ? null : $h;
+        $core = TrustCore::installed($dirs[0] . '/app', $dirs[0] . '/public/index.php');
+    } else {
+        // Ohne Vorgänger gilt die Schlüsselliste des neuen Pakets als „unverändert“; ob die Wurzelsignatur nötig ist, bleibt offen.
+        $z = new ZipArchive();
+        $z->open($zipFile);
+        $kf = $z->getFromName(explode('/', (string) $z->getNameIndex(0))[0] . '/app/src/Update/PublicKey.php');
+        $z->close();
+        $keyHash = $kf === false ? null : hash('sha256', $kf);
+        fwrite(STDERR, "Hinweis: ohne --vorgaenger <Zip der Vorgängerversion> bleibt offen, ob die Wurzelsignatur nötig ist (Schlüsselliste, Vertrauenskern).\n");
+    }
+    $min = $m->minFrom;
+    $ctx = new Context(
+        Version::compare($m->appVersion, $min) > 0 ? $min : '0.0.0',
+        '0.0.0',
+        '0.0.0',
+        PHP_VERSION,
+        array_unique(array_merge(array_map('strtolower', get_loaded_extensions()), $m->extensions)),
+        $m->requiresEnv,
+        $m->schemaVersion,
+        $keyHash,
+        $core,
+    );
+    try {
+        $r = $checker->check($zipFile, $ctx);
+    } catch (PackageRejected $e) {
+        // Erstes Release (Version = min_from): die Versionsregeln sind dann nicht prüfbar, alles andere schon.
+        if ($e->reason === 'version_zwischenschritt') {
+            fwrite(STDERR, "Hinweis: Version gleich min_from, Versionsregeln nicht prüfbar.\n");
+            return;
+        }
+        throw $e;
+    } finally {
+        if ($tmp !== null) {
+            exec('rm -rf ' . escapeshellarg($tmp));
+        }
+    }
+    echo "Prüfer: Paket {$r->version()} angenommen (signiert von {$r->signedBy}" . ($r->rootSigned ? ', Wurzelsignatur geprüft' : '') . ", {$r->totalBytes} Byte).\n";
+}
+
 $args = array_slice($argv, 1);
 $cmd = array_shift($args);
 $opt = [];
 $pos = [];
 while ($args) {
     $a = array_shift($args);
-    if (str_starts_with($a, '--')) {
+    if ($a === '--selbst-pruefen') {
+        $opt['selbst-pruefen'] = '1';
+    } elseif (str_starts_with($a, '--')) {
         $opt[substr($a, 2)] = array_shift($args) ?? fail("Wert für $a fehlt.");
     } else {
         $pos[] = $a;
@@ -209,6 +290,15 @@ switch ($cmd) {
         if (!Signature::verify(Signature::PREFIX_RELEASE, $mBytes, $sig, $key['public'])) {
             fail('Eigene Gegenprobe der Signatur schlug fehl.');
         }
+        $work = $zipPath . '.signiert-tmp';
+        if (!copy($zipPath, $work)) {
+            fail('Arbeitskopie nicht anlegbar.');
+        }
+        $zip->close();
+        $zip = new ZipArchive();
+        if ($zip->open($work) !== true) {
+            fail('Arbeitskopie nicht lesbar.');
+        }
         $zip->addFromString($top . '/MANIFEST.sig', $sig, ZipArchive::FL_OVERWRITE);
         if ($root !== null) {
             $rs = Signature::sign(Signature::PREFIX_ROOT, $mBytes, $root['secret']);
@@ -216,6 +306,17 @@ switch ($cmd) {
         }
         $zip->close();
         sodium_memzero($key['secret']);
+        // F7: Das fertige Zip durch den Prüfer der Installationen schicken; bei Ablehnung nichts übernehmen.
+        try {
+            checkFinished($work, $m, $key['public'], $root['public'] ?? null, $opt, $repo);
+        } catch (PackageRejected $e) {
+            @unlink($work);
+            fail("Der Prüfer lehnt das fertige Paket ab: {$e->reason} ({$e->detail}). Das Zip bleibt unverändert; nichts wird freigegeben.");
+        }
+        if (!rename($work, $zipPath)) {
+            @unlink($work);
+            fail('Signiertes Zip nicht übernehmbar.');
+        }
         $sum = hash_file('sha256', $zipPath);
         file_put_contents($zipPath . '.sha256', $sum . '  ' . basename($zipPath) . "\n");
         echo "Signiert mit {$key['key_id']}" . ($root ? " und Wurzelschlüssel {$root['key_id']}" : '') . ".\nSHA-256: $sum\n";
