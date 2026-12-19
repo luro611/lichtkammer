@@ -7,7 +7,7 @@ Betrifft nur das spätere „Verwaltung → Update“ (Entwurf 15, Abschnitt 10)
 | Schlüssel | Wo | Wofür |
 |---|---|---|
 | **Release-Schlüssel** | verschlüsselt auf Lutz' Mac, Sicherung getrennt | signiert jedes Paket von Hand beim Release (`MANIFEST.sig`) |
-| **Wurzelschlüssel** | offline (verschlüsselter USB-Stick im Safe plus Ausdruck der Passphrase-Hinweise), nie auf dem Mac | nur nötig, wenn ein Paket die Liste der öffentlichen Schlüssel ändert (`MANIFEST.root.sig`) |
+| **Wurzelschlüssel** | offline (verschlüsselter USB-Stick im Safe plus Ausdruck der Passphrase-Hinweise), nie auf dem Mac | nötig, wenn ein Paket die Liste der öffentlichen Schlüssel ändert **oder den Vertrauenskern** (`app/src/Update/*`, `app/bootstrap.php`, `public/index.php`; `MANIFEST.root.sig`) |
 
 Claude kennt keinen der privaten Schlüssel und keine Passphrase und erzeugt nie einen echten Schlüssel. Zum Testen nutzt der Code nur Wegwerf-Schlüssel.
 
@@ -34,7 +34,7 @@ Die Schlüsseldatei **sichern**: verschlüsselter Datenträger, getrennt vom Mac
 Ablauf nach Entwurf 15, 10.10 S1: Signiert wird nur, was Lutz selbst gebaut hat.
 
 1. Tag lokal auschecken, `tools/release-zip.sh` lokal bauen (erzeugt `MANIFEST.json` mit; braucht `php`, sonst fehlt das Manifest und eine Warnung erscheint). Prüfsumme mit dem Zip aus GitHub Actions vergleichen; nur bei Gleichheit weiter.
-2. `tools/release-sign.sh sign dist/lichtkammer-<Version>.zip --key ~/.lichtkammer-update/lk-release-1.key` (Passphrase eintippen). Das hängt `MANIFEST.sig` als zusätzlichen Eintrag ans Zip und schreibt `.sha256` neu. Ändert das Release die Schlüsselliste, zusätzlich `--root-key <Wurzelschlüssel-Datei>` (Wurzelschlüssel vom Stick; das Werkzeug fragt die Passphrase des Wurzelschlüssels **eigens** ab, sie ist eine andere als die des Release-Schlüssels, Entscheidung aus der Fable-Prüfung, Bericht 54).
+2. `tools/release-sign.sh sign dist/lichtkammer-<Version>.zip --key ~/.lichtkammer-update/lk-release-1.key` (Passphrase eintippen). Das hängt `MANIFEST.sig` als zusätzlichen Eintrag ans Zip und schreibt `.sha256` neu. Ändert das Release die Schlüsselliste oder den Vertrauenskern (siehe oben), zusätzlich `--root-key <Wurzelschlüssel-Datei>` (Wurzelschlüssel vom Stick; das Werkzeug fragt die Passphrase des Wurzelschlüssels **eigens** ab, sie ist eine andere als die des Release-Schlüssels, Entscheidung aus der Fable-Prüfung, Bericht 54).
 3. Das fertige Zip von Hand am GitHub-Release hochladen.
 
 ## Was geprüft wird (Prüfer `app/src/Update/PackageChecker`)

@@ -11,8 +11,8 @@ use ZipArchive;
  * Reihenfolge, die nicht geändert werden darf (Prüfung 33, Fable-Punkt 1):
  *   1. Nur die Namensliste des Zips ansehen, genau MANIFEST.json (≤ 256 KB) und MANIFEST.sig (64 Byte) lesen.
  *   2. Signatur über die genauen Bytes prüfen (feste Schlüsselliste), erst danach das JSON lesen.
- *   3. Ändert das Paket die Schlüsselliste, muss zusätzlich die Wurzelsignatur stimmen.
- *   4. Versionsregeln, PHP, Erweiterungen, Einstellungen, Schemastand.
+ *   3. Versionsregeln, PHP, Erweiterungen, Einstellungen, Schemastand.
+ *   4. Ändert das Paket die Schlüsselliste oder den Vertrauenskern (TrustCore), muss zusätzlich die Wurzelsignatur stimmen.
  *   5. Jede Zip-Eintragsprüfung (Namen, Typen, Größen), dann jede Datei als Strom lesen: Bytes selbst zählen,
  *      SHA-256 gegen das Manifest, bei PHP-Dateien Syntaxprüfung mit token_get_all.
  * Gelesen wird nie mit extractTo, Dateirechte stammen nie aus dem Zip.
@@ -94,10 +94,11 @@ final class PackageChecker
         if ($m->keyId !== $signedBy) {
             throw new PackageRejected('signatur_ungueltig', 'key_id');
         }
-        // 3. Schlüsselliste geändert? Dann Wurzelsignatur. Unbekannter Stand zählt als geändert (fail closed).
-        $keyEntry = $m->files['app/src/Update/PublicKey.php'] ?? null;
+        // 3. Regeln (Versionen, PHP, Einstellungen: verständliche Gründe vor der Wurzelsignatur)
+        $this->checkRules($m, $ctx);
+        // 4. Schlüsselliste oder Vertrauenskern (TrustCore) geändert? Dann Wurzelsignatur. Unbekannter Stand zählt als geändert (fail closed).
         $rootSigned = false;
-        if ($keyEntry === null || $ctx->keyFileSha256 === null || !hash_equals($ctx->keyFileSha256, $keyEntry['sha256'])) {
+        if (TrustCore::needsRoot($m, $ctx->keyFileSha256, $ctx->coreHashes)) {
             if (!isset($count[$root . '/MANIFEST.root.sig'])) {
                 throw new PackageRejected('root_signatur_fehlt', 'Schlüsselliste ändert sich');
             }
@@ -107,8 +108,6 @@ final class PackageChecker
             }
             $rootSigned = true;
         }
-        // 4. Regeln
-        $this->checkRules($m, $ctx);
         // 5. Einträge und Dateien
         [$install, $info, $changelog, $total] = $this->checkEntries($zip, $names, $root, $m);
         return new CheckResult($m, $signedBy, $rootSigned, $install, $info, $changelog, $total);

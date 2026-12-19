@@ -53,7 +53,7 @@ function tw_packages(string $dir, array $newOpt = []): array
     ]]);
     $new = upd_package($dir, $newOpt + ['version' => '1.1.0', 'files_add' => [
         'app/bootstrap.php' => "<?php\n", 'public/.htaccess' => TW_HT_NEW, 'public/assets/js/new.js' => "neu();\n", 'public/assets/css/app.css' => "a{color:blue}\n",
-        'app/src/Update/Extra.php' => "<?php\n// neu\n",
+        'app/src/Extra.php' => "<?php\n// neu\n",
     ]]);
     return ['old' => $old, 'new' => $new];
 }
@@ -178,7 +178,7 @@ check('swap: Phase getauscht, keine Warnungen', $u->state()['phase'] === 'getaus
 check('T1: .env Byte für Byte übernommen, Rechte 600', (string) file_get_contents($e0['app'] . '/.env') === $envBefore && (fileperms($e0['app'] . '/.env') & 0777) === 0600);
 check('T1: eigene Datei übernommen', (string) file_get_contents($e0['app'] . '/eigen/notiz.txt') === "meine Notiz\n");
 check('swap: neuer Code ist da, alter Stand liegt in alt-<id>/app', str_contains((string) file_get_contents($e0['app'] . '/src/Config.php'), "'1.1.0'")
-    && is_file($e0['app'] . '/src/Update/Extra.php') && is_file("$upd/alt-$id/app/.env") && is_file("$upd/alt-$id/app/src/Config.php"));
+    && is_file($e0['app'] . '/src/Extra.php') && is_file("$upd/alt-$id/app/.env") && is_file("$upd/alt-$id/app/src/Config.php"));
 check('T4: entfernte Datei der alten Version ist aus app/ und public/ weg und liegt im Altordner', !file_exists($e0['app'] . '/src/Gone.php') && !file_exists($e0['web'] . '/assets/js/old.js') && is_file("$upd/alt-$id/public/assets/js/old.js"));
 check('swap: neue public-Dateien an Ort und Stelle', (string) file_get_contents($e0['web'] . '/assets/css/app.css') === "a{color:blue}\n" && is_file($e0['web'] . '/assets/js/new.js')
     && str_contains((string) file_get_contents($e0['web'] . '/index.php'), 'bootstrap.php'));

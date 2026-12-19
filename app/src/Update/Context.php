@@ -12,6 +12,7 @@ final class Context
      * @param string       $maxVersionSeen höchste je eingespielte Version (Datenbank und Datei, der höhere Wert)
      * @param string       $revokeBelow    Pakete unterhalb dieser Version werden abgelehnt (S5)
      * @param ?string      $keyFileSha256  SHA-256 der installierten app/src/Update/PublicKey.php (null: unbekannt → Wurzelsignatur nötig)
+     * @param ?array<string,string> $coreHashes SHA-256 der installierten Kerndateien (TrustCore::installed); null: nur Schlüsselliste prüfen (nur Tests)
      */
     public function __construct(
         public readonly string $installedVersion,
@@ -22,6 +23,7 @@ final class Context
         public readonly array $envKeys,
         public readonly int $dbSchemaVersion,
         public readonly ?string $keyFileSha256,
+        public readonly ?array $coreHashes = null,
     ) {
     }
 

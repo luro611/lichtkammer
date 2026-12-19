@@ -167,6 +167,7 @@ function upd_ctx(array $o = []): Context
         $o['ext'] ?? array_map('strtolower', get_loaded_extensions()),
         $o['env'] ?? ['LK_APP_KEY', 'LK_BASE_URL', 'LK_DATA_DIR', 'LK_ORIGINALS_DIR'], $o['schema'] ?? 11,
         array_key_exists('keyhash', $o) ? $o['keyhash'] : hash('sha256', UPD_KEYFILE),
+        $o['coreHashes'] ?? null,
     );
 }
 
@@ -601,6 +602,29 @@ chmod($pfRoot, 0600);
 [$rs2, , $es2] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--root-key', $kd . '/w-wurzel2.key', '--passfile', $pf], $env);
 [$rs3] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--root-key', $kd . '/w-wurzel2.key', '--passfile', $pf, '--root-passfile', $pfRoot], $env);
 check('Werkzeug: Wurzelschlüssel mit eigener Passphrase: mit der Release-Passphrase nicht zu öffnen, mit --root-passfile ja', $rs1 === 0 && $rs2 !== 0 && str_contains($es2, 'Falsche Passphrase') && $rs3 === 0);
+// Entscheidung 19.12.2026 (Bericht 54 F3, Option A): Wurzelsignatur auch für den Vertrauenskern (Update-Klassen, index.php, bootstrap.php)
+$coreOld = [
+    'app/src/Update/PublicKey.php' => hash('sha256', UPD_KEYFILE),
+    'public/index.php' => hash('sha256', upd_files('1.1.0')['public/index.php']),
+];
+$chk = new PackageChecker($releaseKeys, $rootKeys);
+$coreCode = static function (array $o, array $core) use ($chk, $u): string {
+    try {
+        $chk->check(upd_package($u, ['version' => '1.1.0'] + $o), upd_ctx(['installed' => '1.0.0', 'coreHashes' => $core]));
+        return 'OK';
+    } catch (PackageRejected $e) {
+        return $e->reason;
+    }
+};
+$newUpd = ['files_add' => ['app/src/Update/Updater.php' => "<?php\n// neuer Updater\n"]];
+check('Vertrauenskern: gleiche Kerndateien → keine Wurzelsignatur nötig', $coreCode([], $coreOld) === 'OK');
+check('Vertrauenskern: geänderte index.php ohne Wurzelsignatur → abgelehnt', $coreCode(['files_add' => ['public/index.php' => "<?php\n// anders\n"]], $coreOld) === 'root_signatur_fehlt');
+check('Vertrauenskern: neue Update-Klasse ohne Wurzelsignatur → abgelehnt', $coreCode($newUpd, $coreOld) === 'root_signatur_fehlt');
+check('Vertrauenskern: geänderte bootstrap.php ohne Wurzelsignatur → abgelehnt', $coreCode(['files_add' => ['app/bootstrap.php' => "<?php\n"]], $coreOld) === 'root_signatur_fehlt');
+check('Vertrauenskern: entfernte Update-Klasse ohne Wurzelsignatur → abgelehnt', $coreCode([], $coreOld + ['app/src/Update/Gone.php' => str_repeat('a', 64)]) === 'root_signatur_fehlt');
+check('Vertrauenskern: geänderter Kern mit gültiger Wurzelsignatur → angenommen', $coreCode($newUpd + ['rootsig' => 'ok'], $coreOld) === 'OK');
+check('Vertrauenskern: geänderter Kern mit falscher Wurzelsignatur → abgelehnt', $coreCode($newUpd + ['rootsig' => 'wrong'], $coreOld) === 'root_signatur_ungueltig');
+check('Vertrauenskern: Release-Schlüssel allein ersetzt die Wurzelsignatur nicht', $coreCode($newUpd + ['rootsig' => 'relkey'], $coreOld) === 'root_signatur_ungueltig');
 // Manifest-Befehl
 $pk3 = $u . '/paket3';
 foreach (upd_files('1.1.0') as $p => $c) {

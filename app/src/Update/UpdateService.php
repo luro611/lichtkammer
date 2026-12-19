@@ -112,7 +112,7 @@ final class UpdateService
         [$max, $revoke] = $this->seen();
         $h = @hash_file('sha256', $this->appDir() . '/src/Update/PublicKey.php');
         return new Context($this->version(), $max, $revoke, PHP_VERSION, array_map('strtolower', get_loaded_extensions()), $this->config->keys(),
-            $this->dbSchema(), $h === false ? null : $h);
+            $this->dbSchema(), $h === false ? null : $h, TrustCore::installed($this->appDir(), $this->publicDir() . '/index.php'));
     }
 
     public function dbSchema(): int
@@ -327,7 +327,7 @@ final class UpdateService
             'name_ungueltig' => 'Das Paket enthält einen unzulässigen Dateinamen und wird nicht eingespielt.',
             'pfad_nicht_erlaubt' => 'Das Paket enthält Dateien an einem Ort, der für Updates nicht vorgesehen ist. Es wird nicht eingespielt.',
             'php_version' => 'Die neue Version braucht eine neuere PHP-Version als auf diesem Server eingestellt ist. Bitte zuerst PHP beim Anbieter hochstellen.',
-            'root_signatur_fehlt' => 'Dieses Paket ändert die Liste der vertrauenswürdigen Schlüssel und trägt dafür keine zweite Signatur. Es wird nicht eingespielt.',
+            'root_signatur_fehlt' => 'Dieses Paket ändert die Schlüsselliste oder den Teil des Programms, der Updates prüft und zurückschaltet, und trägt dafür keine zweite Signatur (Wurzelschlüssel). Es wird nicht eingespielt.',
             'root_signatur_ungueltig' => 'Die zweite Signatur (Wurzelschlüssel) stimmt nicht. Das Paket wird nicht eingespielt.',
             'schema_zu_alt' => 'Das Paket ist älter als der Stand Ihrer Datenbank. Es wird nicht eingespielt.',
             'signatur_ungueltig' => 'Die Signatur stimmt nicht: Das Paket stammt nicht von Lichtkammer oder wurde verändert. Es wird nicht eingespielt. Bitte nur Dateien von der offiziellen Release-Seite verwenden.',

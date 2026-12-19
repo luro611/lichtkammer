@@ -634,11 +634,12 @@ final class Updater
             throw new UpdateFailed('signatur_ungueltig', 'key_id');
         }
         // Ändert das Paket die Schlüsselliste, muss die Wurzelsignatur auch jetzt noch stimmen
-        $entry = $m->files['app/src/Update/PublicKey.php'] ?? null;
-        // Nach einem halben Tausch (app/ fehlt kurz oder ist schon neu) gilt der Stand von vorher: alt-<id>/app
+        // Nach einem halben Tausch (app/ fehlt kurz oder ist schon neu) gilt der Stand von vorher: alt-<id>/app und alt-<id>/public/index.php
         $installed = is_dir($this->u . '/alt-' . $id . '/app') ? $this->u . '/alt-' . $id . '/app' : $this->appDir;
+        $oldIndex = $this->u . '/alt-' . $id . '/public/index.php';
         $inst = @hash_file('sha256', $installed . '/src/Update/PublicKey.php');
-        if ($entry === null || $inst === false || !hash_equals($inst, $entry['sha256'])) {
+        $core = TrustCore::installed($installed, is_file($oldIndex) ? $oldIndex : $this->publicDir . '/index.php');
+        if (TrustCore::needsRoot($m, $inst === false ? null : $inst, $core)) {
             $rs = @file_get_contents($neu . '/MANIFEST.root.sig', false, null, 0, Signature::SIG_BYTES + 1);
             if (!is_string($rs) || Signature::verifyAny(Signature::PREFIX_ROOT, $bytes, $rs, $this->rootKeys ?? PublicKey::root()) === null) {
                 throw new UpdateFailed('root_signatur_ungueltig');
