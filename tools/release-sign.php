@@ -55,7 +55,7 @@ function keyDir(string $repo): string
 }
 
 /** Passphrase aus Datei oder verdeckter Eingabe; kommt nie in eine Ausgabe oder Befehlszeile. */
-function passphrase(?string $passfile, string $repo, bool $twice): string
+function passphrase(?string $passfile, string $repo, bool $twice, string $label = 'Passphrase: '): string
 {
     if ($passfile !== null) {
         if (inRepo($passfile, $repo)) {
@@ -77,7 +77,7 @@ function passphrase(?string $passfile, string $repo, bool $twice): string
             fwrite(STDERR, "\n");
             return rtrim((string) $l, "\r\n");
         };
-        $p = $ask('Passphrase: ');
+        $p = $ask($label);
         if ($twice && $ask('Noch einmal: ') !== $p) {
             fail('Die Eingaben stimmen nicht überein.');
         }
@@ -173,7 +173,21 @@ switch ($cmd) {
         $keyFile = $opt['key'] ?? fail('--key fehlt.');
         $pass = passphrase($opt['passfile'] ?? null, $repo, false);
         $key = loadKey($keyFile, $pass);
-        $root = isset($opt['root-key']) ? loadKey($opt['root-key'], $pass) : null;
+        // Fable-Prüfung (Bericht 54): Der Wurzelschlüssel hat eine EIGENE Passphrase. Sonst öffnet eine Passphrase beide Schlüssel,
+        // und der Wurzelschlüssel (offline gedacht) wäre kein zweites Geheimnis. Ohne Terminal: --root-passfile; nur bei
+        // --passfile ohne --root-passfile (Tests, Notfall) gilt dieselbe Passphrase, mit Hinweis.
+        $root = null;
+        if (isset($opt['root-key'])) {
+            if (isset($opt['root-passfile'])) {
+                $rootPass = passphrase($opt['root-passfile'], $repo, false);
+            } elseif (isset($opt['passfile'])) {
+                fwrite(STDERR, "Hinweis: Wurzelschlüssel mit derselben Passphrase-Datei geöffnet; besser --root-passfile mit eigener Passphrase.\n");
+                $rootPass = $pass;
+            } else {
+                $rootPass = passphrase(null, $repo, false, 'Passphrase des Wurzelschlüssels: ');
+            }
+            $root = loadKey($opt['root-key'], $rootPass);
+        }
         $zip = new ZipArchive();
         if (!is_file($zipPath) || $zip->open($zipPath) !== true) {
             fail('Zip nicht lesbar.');

@@ -593,6 +593,14 @@ $rkj = json_decode((string) file_get_contents($kd . '/w-wurzel.key'), true);
 $withRoot = (new PackageChecker($wKeys, ['w-wurzel' => $rkj['public']]));
 $changed = upd_ctx(['keyhash' => hash('sha256', 'andere Liste')]);
 check('Werkzeug: Wurzelsignatur wird angehängt und vom Prüfer verlangt und angenommen', $rr1 === 0 && $rr2 === 0 && $withRoot->check($zp, $changed)->rootSigned === true);
+// Fable-Prüfung: eigene Passphrase für den Wurzelschlüssel (--root-passfile); dieselbe Datei reicht dann nicht mehr
+$pfRoot = $u . '/pass-wurzel.txt';
+file_put_contents($pfRoot, "Andere-Wurzel-Passphrase-456\n");
+chmod($pfRoot, 0600);
+[$rs1] = $tool(['keygen', 'root', 'w-wurzel2', '--passfile', $pfRoot], $env);
+[$rs2, , $es2] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--root-key', $kd . '/w-wurzel2.key', '--passfile', $pf], $env);
+[$rs3] = $tool(['sign', $zp, '--key', $kd . '/w-release.key', '--root-key', $kd . '/w-wurzel2.key', '--passfile', $pf, '--root-passfile', $pfRoot], $env);
+check('Werkzeug: Wurzelschlüssel mit eigener Passphrase: mit der Release-Passphrase nicht zu öffnen, mit --root-passfile ja', $rs1 === 0 && $rs2 !== 0 && str_contains($es2, 'Falsche Passphrase') && $rs3 === 0);
 // Manifest-Befehl
 $pk3 = $u . '/paket3';
 foreach (upd_files('1.1.0') as $p => $c) {

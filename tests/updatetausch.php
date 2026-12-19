@@ -349,6 +349,25 @@ foreach (array_unique($points) as $pt) {
 }
 check('Abbruch an jedem Schritt (' . count(array_unique($points)) . ' Stellen): weitermachen und zurückstellen stimmen' . ($bad ? ' – ' . implode('; ', array_slice($bad, 0, 5)) : ''), $bad === []);
 
+// --- 3b. Fable-Prüfung: Dateisystemgrenze zwischen Datenordner und Webroot (Ordner-rename scheitert, Datei-rename nicht) ---
+$shm = '/dev/shm';
+if (is_dir($shm) && is_writable($shm) && @stat($shm)['dev'] !== @stat($tw)['dev']) {
+    $e = tw_new_env($tw, $pk);
+    $xdata = $shm . '/lk-xdev-' . bin2hex(random_bytes(4));
+    tw_rrm($xdata);
+    exec('cp -a ' . escapeshellarg($e['data']) . ' ' . escapeshellarg($xdata));
+    $e['data'] = $xdata;
+    $u = tw_updater($e);
+    $before = tw_snap($e['web']);
+    check('Fable: Datenordner auf anderem Dateisystem → Vorabprüfung meldet rename_nicht_moeglich (Ordner-Probe), nichts verändert',
+        tw_throws(fn () => $u->prepare($pk['new'], upd_ctx())) === 'rename_nicht_moeglich' && $u->state() === null && tw_snap($e['web']) === $before
+        && glob($xdata . '/update/probe-*') === [] && glob($e['web'] . '/.lk-probe-*') === []);
+    tw_rrm($xdata);
+    tw_rrm($e['base']);
+} else {
+    check('Fable: Dateisystemgrenze nicht prüfbar (kein eigenes /dev/shm), übersprungen', true);
+}
+
 // --- 4. T1: .env fehlt, Eigenes bleibt, Übernahme ---------------------------------------------------------------
 $e = tw_new_env($tw, $pk);
 unlink($e['app'] . '/.env');

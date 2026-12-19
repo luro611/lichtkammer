@@ -34,7 +34,7 @@ Die Schlüsseldatei **sichern**: verschlüsselter Datenträger, getrennt vom Mac
 Ablauf nach Entwurf 15, 10.10 S1: Signiert wird nur, was Lutz selbst gebaut hat.
 
 1. Tag lokal auschecken, `tools/release-zip.sh` lokal bauen (erzeugt `MANIFEST.json` mit; braucht `php`, sonst fehlt das Manifest und eine Warnung erscheint). Prüfsumme mit dem Zip aus GitHub Actions vergleichen; nur bei Gleichheit weiter.
-2. `tools/release-sign.sh sign dist/lichtkammer-<Version>.zip --key ~/.lichtkammer-update/lk-release-1.key` (Passphrase eintippen). Das hängt `MANIFEST.sig` als zusätzlichen Eintrag ans Zip und schreibt `.sha256` neu. Ändert das Release die Schlüsselliste, zusätzlich `--root-key <Wurzelschlüssel-Datei>` (Wurzelschlüssel vom Stick, Passphrase dieselbe Eingabe).
+2. `tools/release-sign.sh sign dist/lichtkammer-<Version>.zip --key ~/.lichtkammer-update/lk-release-1.key` (Passphrase eintippen). Das hängt `MANIFEST.sig` als zusätzlichen Eintrag ans Zip und schreibt `.sha256` neu. Ändert das Release die Schlüsselliste, zusätzlich `--root-key <Wurzelschlüssel-Datei>` (Wurzelschlüssel vom Stick; das Werkzeug fragt die Passphrase des Wurzelschlüssels **eigens** ab, sie ist eine andere als die des Release-Schlüssels, Entscheidung aus der Fable-Prüfung, Bericht 54).
 3. Das fertige Zip von Hand am GitHub-Release hochladen.
 
 ## Was geprüft wird (Prüfer `app/src/Update/PackageChecker`)

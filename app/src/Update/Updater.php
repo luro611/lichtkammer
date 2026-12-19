@@ -503,16 +503,22 @@ final class Updater
             throw new UpdateFailed('daten_im_webroot');
         }
         // Umbenennen vom Datenordner in den Webroot und in den Elternordner von app/ muss gehen (U0 prüft es auf dem Server noch einmal)
+        // Mit einem ORDNER probieren, nicht mit einer Datei: PHP weicht beim Umbenennen einer Datei über eine Dateisystemgrenze auf
+        // Kopieren aus (klappt), bei einem Ordner nicht (Fehler „Invalid cross-device link“). Getauscht werden aber Ordner (app/).
         foreach ([$this->publicDir, dirname($this->appDir)] as $d) {
-            $a = $this->u . '/probe-' . bin2hex(random_bytes(4));
-            $b = $d . '/.lk-probe-' . bin2hex(random_bytes(4));
-            if (@file_put_contents($a, 'x') === false) {
-                @unlink($a);
+            $tag = bin2hex(random_bytes(4));
+            $a = $this->u . '/probe-' . $tag;
+            $b = $d . '/.lk-probe-' . $tag;
+            if (!@mkdir($a, 0700) || @file_put_contents($a . '/x', 'x') === false) {
+                @unlink($a . '/x');
+                @rmdir($a);
                 throw new UpdateFailed('platz', 'schreiben');
             }
             $ok = @rename($a, $b);
-            @unlink($a);
-            @unlink($b);
+            foreach ([$a, $b] as $left) {
+                @unlink($left . '/x');
+                @rmdir($left);
+            }
             if (!$ok) {
                 throw new UpdateFailed('rename_nicht_moeglich');
             }
