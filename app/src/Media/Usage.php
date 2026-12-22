@@ -164,4 +164,20 @@ final class Usage
         $in = implode(',', array_keys($all));
         return array_map(static fn (array $r): int => (int) $r['id'], $this->db->all("SELECT id FROM files WHERE deleted_at IS NULL AND folder_id IN ($in)"));
     }
+
+    /** Nummern aller Fotos (ohne Papierkorb) in den Ordnern und deren Unterordnern. @param list<int> $folderIds @return list<int> */
+    public function photoIdsInFolders(Folders $folders, array $folderIds): array
+    {
+        $all = [];
+        foreach ($folderIds as $f) {
+            foreach ($folders->subtree($f) as $x) {
+                $all[(int) $x] = true;
+            }
+        }
+        if ($all === []) {
+            return [];
+        }
+        $in = implode(',', array_keys($all));
+        return array_map(static fn (array $r): int => (int) $r['id'], $this->db->all("SELECT id FROM photos WHERE deleted_at IS NULL AND folder_id IN ($in)"));
+    }
 }

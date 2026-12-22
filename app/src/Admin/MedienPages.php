@@ -146,18 +146,33 @@ trait MedienPages
      *
      * @param list<int> $fileIds @param array<string,string|list<string>> $fields Felder, mit denen derselbe Aufruf wiederholt wird
      */
-    private function usageConfirm(Request $req, ?array $sess, array $fileIds, string $action, string $what, array $fields, string $cancel): ?Response
+    private function usageConfirm(Request $req, ?array $sess, array $fileIds, string $action, string $what, array $fields, string $cancel, array $photoIds = []): ?Response
     {
-        if ($req->input('bestaetigt') === '1' || $fileIds === []) {
+        if ($req->input('bestaetigt') === '1' || ($fileIds === [] && $photoIds === [])) {
             return null;
         }
-        $used = $this->usage()->files($fileIds);
-        if ($used === []) {
+        $used = $fileIds === [] ? [] : $this->usage()->files($fileIds);
+        $photoRows = [];
+        foreach ($photoIds as $pid) { // Fotos wie im Foto-Papierkorb (MediaPages::photoUsageConfirm)
+            $ph = $this->s->db->one('SELECT id, title, original_name FROM photos WHERE id = ? AND deleted_at IS NULL', [$pid]);
+            $pu = $ph === null ? [] : $this->usage()->forPhoto((int) $pid);
+            if ($pu !== []) {
+                $photoRows[] = ['name' => (string) ($ph['title'] !== '' ? $ph['title'] : $ph['original_name']), 'uses' => array_map(static fn (array $u): string => (string) $u['label'], array_slice($pu, 0, 20)), 'live' => false];
+            }
+        }
+        if ($used === [] && $photoRows === []) {
             return null;
         }
         $live = $this->usage()->liveFileIds();
         $rows = [];
         $more = 0;
+        foreach ($photoRows as $pr) {
+            if (count($rows) >= 50) {
+                $more++;
+                continue;
+            }
+            $rows[] = $pr;
+        }
         foreach ($used as $id => $uses) {
             if (count($rows) >= 50) {
                 $more++;
@@ -170,7 +185,8 @@ trait MedienPages
             ];
         }
         $this->dirtyHandled = true;
-        return $this->page('admin/medien_confirm', ['title' => 'Noch verwendet', 'action' => $action, 'what' => $what, 'rows' => $rows, 'more' => $more, 'fields' => $fields, 'cancel' => $cancel], 200, $sess);
+        return $this->page('admin/medien_confirm', ['title' => 'Noch verwendet', 'action' => $action, 'what' => $what, 'rows' => $rows, 'more' => $more, 'fields' => $fields, 'cancel' => $cancel]
+            + ($photoRows !== [] ? ['note' => $used === [] ? 'Folgende Fotos stehen noch in Galerien, Seiten oder auf der Startseite. Im Papierkorb sind sie 30 Tage lang zurückholbar, aber bis dahin fehlen sie dort.' : 'Folgende Fotos und Dateien stehen noch in Galerien oder Seiten. Im Papierkorb sind sie 30 Tage lang zurückholbar, aber bis dahin fehlen sie dort; fehlende Dateien stoppen das Veröffentlichen, bis die Seiten angepasst sind.'] : []), 200, $sess);
     }
 
     // --- Detailfeld (Entwurf 44, Stufe 3; Teil D aus Entwurf 16) ---
@@ -312,7 +328,8 @@ trait MedienPages
         $cancel = '/admin/medien' . ($from > 0 ? '?ordner=' . $from : '');
         $inFolders = $this->usage()->fileIdsInFolders($this->s->folders, $fo); // Menge aus dem Unterbaum (Prüfung 45, N1)
         if (($c = $this->usageConfirm($req, $sess, array_values(array_unique(array_merge($fi, $inFolders))), '/admin/medien/loeschen', 'Die Auswahl soll in den Papierkorb.',
-            ['ordner' => (string) $from, 'ordner_id' => array_map('strval', $fo), 'foto' => array_map('strval', $ph), 'datei' => array_map('strval', $fi)], $cancel)) !== null) {
+            ['ordner' => (string) $from, 'ordner_id' => array_map('strval', $fo), 'foto' => array_map('strval', $ph), 'datei' => array_map('strval', $fi)], $cancel,
+            array_values(array_unique(array_merge(array_map('intval', $ph), $this->usage()->photoIdsInFolders($this->s->folders, $fo)))))) !== null) {
             return $c;
         }
         $n = 0;

@@ -141,3 +141,20 @@ $svc->files->setPublic($tail2, true);
 $db->run("INSERT INTO redirects(from_path, kind, to_path, created_at) VALUES('/wp-content/uploads/x.pdf', 'path', ?, 1)", ['/media/dateien/' . (string) $db->value('SELECT public_name FROM files WHERE id = ?', [$tail2])]);
 $wf = (new Usage($db, $svc->builder))->forFile($tail2);
 check('Verwendet in: Ziel einer Weiterleitung zählt als Verwendung (nicht verknüpft)', count($wf) === 1 && str_contains($wf[0]['label'], 'Weiterleitung') && !$wf[0]['linked']);
+
+// Zweiter Löschweg über Medien: benutzte Fotos fragen nach wie im Foto-Papierkorb
+$now = $m['clock']->now();
+$db->run("INSERT INTO photos(token, original_name, original_path, sha256, bytes, mime, width, height, status, title, alt_text, created_at, updated_at, uploaded_by) VALUES('tpu', 'benutzt.jpg', 'o/9', 'shau', 1234, 'image/jpeg', 300, 200, 'ready', 'Benutztes Foto', 'Alt', ?, ?, 1)", [$now, $now]);
+$php = $db->lastId();
+$db->run("INSERT INTO photos(token, original_name, original_path, sha256, bytes, mime, width, height, status, title, alt_text, created_at, updated_at, uploaded_by) VALUES('tpf', 'frei.jpg', 'o/10', 'shaf', 1234, 'image/jpeg', 300, 200, 'ready', 'Freies Foto', 'Alt', ?, ?, 1)", [$now, $now]);
+$phf = $db->lastId();
+$gu = $svc->galleries->create('Mit Foto', '');
+$svc->galleries->addPhotos($gu, [$php]);
+$r = $b->post('/admin/medien/loeschen', ['_csrf' => $cs(), 'ordner' => '0', 'foto' => [(string) $php]]);
+check('Papierkorb: benutztes Foto fragt nach (Name und Galerie), nichts geändert', $r->status === 200 && str_contains($r->body, 'Benutztes Foto') && str_contains($r->body, 'Mit Foto') && $db->value('SELECT deleted_at FROM photos WHERE id = ?', [$php]) === null);
+$back = $again($r->body);
+check('Papierkorb: Bestätigungsseite schickt das Foto als Liste zurück', ($back['foto'] ?? null) === [(string) $php] && ($back['bestaetigt'] ?? '') === '1');
+$r = $b->post('/admin/medien/loeschen', ['_csrf' => $cs(), 'ordner' => '0', 'foto' => [(string) $phf]]);
+check('Papierkorb: unbenutztes Foto sofort', $r->status === 303 && $db->value('SELECT deleted_at FROM photos WHERE id = ?', [$phf]) !== null);
+$r = $b->post('/admin/medien/loeschen', ['_csrf' => $cs()] + $back);
+check('Papierkorb: bestätigt wandert das benutzte Foto in den Papierkorb', $r->status === 303 && $db->value('SELECT deleted_at FROM photos WHERE id = ?', [$php]) !== null);
