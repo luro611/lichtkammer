@@ -128,24 +128,24 @@ final class UpdateService
 
     /**
      * Gegenprobe des Webservers nach dem Tausch der .htaccess (T3): Anfrage an /health. Nur wenn eine Antwort kommt und sie
-     * nicht „ok“ ist, gilt die Probe als gescheitert; ist die Anfrage vom Server aus gar nicht möglich (Schleife gesperrt,
-     * allow_url_fopen aus), lässt sich nichts beurteilen und die Probe gilt als bestanden.
+     * nicht „ok“ ist, gilt die Probe als gescheitert (false); ist die Anfrage vom Server aus gar nicht möglich (Schleife gesperrt,
+     * allow_url_fopen aus), lässt sich nichts beurteilen (null, die Oberfläche nennt das als Hinweis, Bericht 54 F6).
      *
-     * @return \Closure():bool
+     * @return \Closure():?bool
      */
     private function healthProbe(): \Closure
     {
         $base = $this->config->baseUrl();
-        return static function () use ($base): bool {
+        return static function () use ($base): ?bool {
             if ($base === '' || !preg_match('~^https?://~', $base) || !filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN)) {
-                return true;
+                return null;
             }
             $ctx = stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true, 'follow_location' => 0, 'method' => 'GET', 'header' => "Connection: close\r\n"]]);
             $body = @file_get_contents(rtrim($base, '/') . '/health', false, $ctx, 0, 64);
             $hdr = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : ($http_response_header ?? []); // PHP 8.4+: Funktion statt Magie-Variable
             $status = isset($hdr[0]) && preg_match('~^HTTP/\S+\s+(\d{3})~', (string) $hdr[0], $m) === 1 ? (int) $m[1] : 0;
             if ($body === false && $status === 0) {
-                return true; // keine Antwort: nicht beurteilbar
+                return null; // keine Antwort: nicht beurteilbar
             }
             return $status === 200 && str_starts_with((string) $body, 'ok');
         };

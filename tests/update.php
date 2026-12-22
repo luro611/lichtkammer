@@ -405,6 +405,14 @@ $vrule('unter revoke_below', ['version' => '1.2.0'], ['revoke' => '1.3.0'], 'ver
 $vrule('genau revoke_below', ['version' => '1.3.0'], ['revoke' => '1.3.0'], 'OK');
 $vrule('min_from nicht erreicht', ['manifest' => ['min_from' => '1.1.0']], [], 'version_zwischenschritt');
 $vrule('min_from erreicht', ['manifest' => ['min_from' => '1.0.0']], [], 'OK');
+// Erstes Release (Version = min_from, tools/release-sign.php): Versionsregeln entfallen, alles andere wird geprüft.
+$zf = upd_package($u, ['version' => '1.0.0', 'manifest' => ['min_from' => '1.0.0']]);
+$ck = new PackageChecker($releaseKeys, $rootKeys);
+check('erstes Release: ohne Sonderfall abgelehnt (gleiche Version)', (static function () use ($ck, $zf) { try { $ck->check($zf, upd_ctx(['installed' => '0.0.0', 'max' => '0.0.0', 'revoke' => '0.0.0'])); return 'OK'; } catch (PackageRejected $e) { return $e->reason; } })() !== 'OK');
+$ck->skipVersionRules = true;
+check('erstes Release: mit skipVersionRules angenommen', (static function () use ($ck, $zf) { try { $ck->check($zf, upd_ctx(['installed' => '0.0.0', 'max' => '0.0.0', 'revoke' => '0.0.0'])); return 'OK'; } catch (PackageRejected $e) { return $e->reason; } })() === 'OK');
+$zp2 = upd_package($u, ['version' => '1.0.0', 'manifest' => ['min_from' => '1.0.0', 'min_php' => '99.0']]);
+check('erstes Release: PHP-Regel bleibt geprüft', (static function () use ($ck, $zp2) { try { $ck->check($zp2, upd_ctx()); return 'OK'; } catch (PackageRejected $e) { return $e->reason; } })() === 'php_version');
 $vrule('revoke_below des Pakets über der eigenen Version', ['manifest' => ['revoke_below' => '2.0.0']], [], 'manifest_ungueltig');
 $vrule('installierte Version unlesbar', [], ['installed' => 'abc'], 'version_unbekannt');
 $vrule('VERSION-Datei weicht ab', ['files_add' => ['VERSION' => "1.9.9\n"]], [], 'version_widerspruch');

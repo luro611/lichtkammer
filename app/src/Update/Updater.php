@@ -32,7 +32,7 @@ final class Updater
 
     /** Nur für Tests: wird an jedem Schritt aufgerufen (Abbruch simulieren). @var (\Closure(string):void)|null */
     public ?\Closure $fault = null;
-    /** Prüfung des Webservers nach dem Tausch der .htaccess (T3), z. B. eine Anfrage an /health. @var (\Closure():bool)|null */
+    /** Prüfung des Webservers nach dem Tausch der .htaccess (T3), z. B. eine Anfrage an /health. @var (\Closure():?bool)|null; null = nicht beurteilbar */
     public ?\Closure $health = null;
     /** Nur für Tests: freier Platz (Byte). @var (\Closure(string):float|int|false)|null */
     public ?\Closure $diskFree = null;
@@ -317,7 +317,10 @@ final class Updater
                 }
                 @chmod($pubOld . '/.htaccess', 0644);
                 $this->fault('swap:htaccess');
-                if ($this->health !== null && !($this->health)()) {
+                $h = $this->health !== null ? ($this->health)() : true;
+                if ($h === null) {
+                    $warnings[] = 'health_unklar';
+                } elseif ($h === false) {
                     $old = $this->u . '/alt-' . $id . '/public/.htaccess';
                     if (is_file($old)) {
                         @copy($old, $tmp);

@@ -10,6 +10,7 @@ $reached = $active !== null ? ($order[$active['phase']] ?? 0) : 0;
 $hintText = [
     'htaccess_manuell' => 'Die Datei .htaccess auf diesem Server enthält eigene Zeilen oder stammt nicht von Lichtkammer und wurde deshalb nicht angefasst. Bitte nach dem Update per FTP angleichen (Anleitung im Änderungsverlauf der neuen Version).',
     'htaccess_zurueck' => 'Der Server hat die neue Datei .htaccess nicht angenommen; die alte wurde zurückgelegt. Bitte nach dem Update per FTP angleichen.',
+    'health_unklar' => 'Ob der Server die neue Datei .htaccess annimmt, ließ sich von hier aus nicht prüfen (der Server erreicht sich nicht selbst). Bitte jetzt die Seite und den Admin in einem neuen Browserfenster öffnen; kommt ein Serverfehler, per FTP die alte .htaccess aus dem Ordner alt-… zurücklegen.',
     'altmanifest_fehlt' => 'Das ist das erste Update über die Oberfläche: Die installierte Version hat keine Inhaltsliste. Dateien in app/, die Lichtkammer nicht kennt, wurden deshalb als Ihre eigenen übernommen (nichts geht verloren; Reste alter Dateien können liegen bleiben).',
 ];
 $mb = static fn (int $b): string => SystemCheck::human($b);
@@ -44,6 +45,7 @@ $mb = static fn (int $b): string => SystemCheck::human($b);
       <li class="row"><span><?= $reached > $i ? '✔ ' : ($reached === $i ? '▸ ' : '○ ') ?><?= $e($label) ?></span></li>
 <?php endforeach; ?>
     </ol>
+    <p class="small muted">Während des Updates sperrt Lichtkammer das Schreiben im Admin (Wartungsmodus), aber nur für 10 Minuten. Machen Sie zwischen „Sicherung“ und „Tausch“ länger Pause, arbeitet der Admin wieder, und die Sicherung ist dann älter als Ihre letzten Eingaben; ein Zurückspielen der Datenbank verliert auch diese.</p>
 <?php if ($hints !== null && isset($hints['modifiedN'])): ?>
 <?php if ((int) $hints['modifiedN'] > 0): ?>
     <div class="notice" role="note"><strong>Hinweis:</strong> <?= (int) $hints['modifiedN'] ?> Datei(en) im Programmordner sind gegenüber der installierten Version verändert (z. B. <span class="mono"><?= $e(implode(', ', array_slice($hints['modified'], 0, 5))) ?></span>). Diese Änderungen werden durch das Update überschrieben. Wenn das nicht gewollt ist, brechen Sie jetzt ab.</div>
@@ -75,7 +77,7 @@ $mb = static fn (int $b): string => SystemCheck::human($b);
 <?php if ($canDb): ?>
     <div class="notice<?= $needDb ? ' error' : '' ?>" role="note"><strong>Die Datenbank wurde durch dieses Update verändert.</strong>
       <?= $needDb ? 'Der alte Programmcode läuft mit der neueren Datenbank nicht. Der Rückweg geht deshalb nur zusammen mit der Datenbank-Sicherung von vor dem Update.' : 'Der alte Programmcode läuft mit ihr; die Datenbank kann bleiben, wie sie ist.' ?>
-      <strong>Wird die Datenbank-Sicherung zurückgespielt, gehen alle Eingaben seit dem Update verloren</strong> (neue Fotos, Änderungen an Seiten und Galerien, neue Konten) und alle werden abgemeldet. Das geschieht nie von selbst.</div>
+      <strong>Wird die Datenbank-Sicherung zurückgespielt, gehen alle Eingaben seit dem Update verloren</strong> (neue Fotos, Änderungen an Seiten und Galerien, neue Konten) und alle werden abgemeldet. Das geschieht nie von selbst. Bitte nur zurückspielen, wenn gerade sonst niemand im Admin arbeitet. Die Datenbank-Sicherung ist so alt wie der Beginn des Updates.</div>
 <?php if (!$needDb): ?>
     <label class="field check"><input type="radio" name="modus" value="code" checked> <span>Nur den Programmcode zurückstellen (empfohlen)</span></label>
 <?php endif; ?>

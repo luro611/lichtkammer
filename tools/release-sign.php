@@ -173,14 +173,12 @@ function checkFinished(string $zipFile, Manifest $m, string $relPub, ?string $ro
         $core,
     );
     try {
-        $r = $checker->check($zipFile, $ctx);
-    } catch (PackageRejected $e) {
-        // Erstes Release (Version = min_from): die Versionsregeln sind dann nicht prüfbar, alles andere schon.
-        if ($e->reason === 'version_zwischenschritt') {
-            fwrite(STDERR, "Hinweis: Version gleich min_from, Versionsregeln nicht prüfbar.\n");
-            return;
+        // Erstes Release (Version = min_from): die Versionsregeln sind nicht prüfbar, alles andere (Signatur, Inhalt, Dateien) schon.
+        if (Version::compare($m->appVersion, $min) === 0) {
+            $checker->skipVersionRules = true;
+            fwrite(STDERR, "Hinweis: Version gleich min_from, Versionsregeln nicht prüfbar; das Paket wird sonst vollständig geprüft.\n");
         }
-        throw $e;
+        $r = $checker->check($zipFile, $ctx);
     } finally {
         if ($tmp !== null) {
             exec('rm -rf ' . escapeshellarg($tmp));

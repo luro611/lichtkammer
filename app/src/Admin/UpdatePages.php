@@ -121,7 +121,7 @@ trait UpdatePages
                 }
             }
         }
-        $known = ['htaccess_manuell', 'htaccess_zurueck', 'altmanifest_fehlt'];
+        $known = ['htaccess_manuell', 'htaccess_zurueck', 'health_unklar', 'altmanifest_fehlt'];
         $o['swapWarnings'] = array_values(array_intersect(explode(',', $req->query('w')), $known));
         $o['done'] = $req->query('fertig') === '1';
         $o['built'] = $req->query('gebaut') === '1';

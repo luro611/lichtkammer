@@ -135,7 +135,10 @@ final class PackageChecker
         return $root;
     }
 
-    private function checkRules(Manifest $m, Context $ctx): void
+    /** Nur für tools/release-sign.php beim ersten Release (Version = min_from): lässt die Versionsregeln aus, prüft alles andere. */
+    public bool $skipVersionRules = false;
+
+    private function checkVersions(Manifest $m, Context $ctx): void
     {
         $new = $m->appVersion;
         if (!Version::valid($ctx->installedVersion) || !Version::valid($ctx->maxVersionSeen) || !Version::valid($ctx->revokeBelow)) {
@@ -152,6 +155,14 @@ final class PackageChecker
         }
         if (Version::compare($ctx->installedVersion, $m->minFrom) < 0) {
             throw new PackageRejected('version_zwischenschritt', 'min_from ' . $m->minFrom);
+        }
+    }
+
+    private function checkRules(Manifest $m, Context $ctx): void
+    {
+        $new = $m->appVersion;
+        if (!$this->skipVersionRules) {
+            $this->checkVersions($m, $ctx);
         }
         if (Version::compare($m->revokeBelow, $new) > 0) {
             throw new PackageRejected('manifest_ungueltig', 'revoke_below über der eigenen Version');

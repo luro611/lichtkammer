@@ -413,6 +413,15 @@ $w = $u->swap($idh);
 check('T3: antwortet der Webserver nicht mehr, kommt die alte .htaccess sofort zurück', in_array('htaccess_zurueck', $w['warnings'], true) && (string) file_get_contents($e['web'] . '/.htaccess') === TW_HT_CUR);
 tw_rrm($e['base']);
 
+$e = tw_new_env($tw, $pk);
+$u = tw_updater($e);
+$u->health = static fn (): ?bool => null;
+$idn = $u->prepare($pk['new'], upd_ctx());
+$u->backup($idn);
+$w = $u->swap($idn);
+check('F6: keine Antwort auf /health: Hinweis „nicht beurteilbar“, neue .htaccess bleibt', in_array('health_unklar', $w['warnings'], true) && !in_array('htaccess_zurueck', $w['warnings'], true) && (string) file_get_contents($e['web'] . '/.htaccess') !== TW_HT_CUR);
+tw_rrm($e['base']);
+
 check('HtaccessBlock: Block ersetzen, Fremdzeilen bleiben', HtaccessBlock::merge(TW_HT_CUR, TW_HT_NEW) === str_replace('OLDRULES', 'NEWRULES', TW_HT_CUR));
 check('HtaccessBlock: gleicher Inhalt = gleich', ($why = null) === null && HtaccessBlock::merge(TW_HT_NEW, TW_HT_NEW, $why) === null && $why === 'gleich');
 check('HtaccessBlock: ohne Markierung und unbekannt = fremd', HtaccessBlock::merge("x\n", TW_HT_NEW, $why) === null && $why === 'fremd');
