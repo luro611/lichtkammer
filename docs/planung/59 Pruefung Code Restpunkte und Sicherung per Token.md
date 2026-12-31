@@ -20,7 +20,7 @@ Kein Server, nichts hochgeladen, nichts gepusht.
 | B6 | niedrig | **Abhol-Skript.** Nach Stromausfall oder `kill -9` blieb `.arbeit.…` für immer liegen: mit dem Schlüssel im Klartext (Rechte 600) und bis zu einem ganzen Paket. Außerdem: führende Nullen in der Liste des Servers brachten die Rechnung durcheinander, und bei leerer Aufbewahrungsliste wären alle Pakete gelöscht worden (nur denkbar, nicht nachgestellt). | Reste werden nach dem Setzen der Sperre entfernt (Test); Zahlen nur ohne führende Null; leere Liste bricht ab (beides ohne eigenen Test). |
 | B7 | niedrig | **H10 hatte eine zweite Stelle.** Die Seite „Veröffentlichen“ setzt nach ihrem Probelauf „nichts offen“; wurde währenddessen gespeichert, verschwand das Band. Außerdem zählte schon das Ansehen dieser Seite als Speichern. | Gleicher Vergleich wie in H10; nur echtes Speichern zählt. Test nur für den zweiten Teil; das Wettrennen selbst ist nicht nachgestellt. |
 | B8 | niedrig | **Migration 12 und die ganze Funktion fehlten im `CHANGELOG.md`**, obwohl Migrationen dort immer genannt werden. Der Text wird im Release und auf der Update-Seite gezeigt. | Eintrag ergänzt. |
-| B9 | niedrig | **Das Testskript ließ je Lauf anonyme Docker-Volumes liegen** (`docker rm` ohne `-v`). | Behoben, nachgezählt. Die schon vorhandenen sind nicht gelöscht, das braucht ein Ja von Lutz. |
+| B9 | niedrig | **Das Testskript ließ je Lauf anonyme Docker-Volumes liegen** (`docker rm` ohne `-v`). **Und es war unzuverlässig:** Zwei Läufe in derselben Sekunde ergaben „Paketordner … gibt es schon“ (drei Läufe hintereinander rot, davor einer grün). Das Abhol-Skript verhält sich dabei richtig. | Beides behoben, Volumes nachgezählt, danach fünf Läufe grün. Die schon vorhandenen sind nicht gelöscht, das braucht ein Ja von Lutz. |
 
 Migration 12 wurde dafür direkt ergänzt (eine Spalte). Das geht, weil sie auf keinem Server liegt und nicht gepusht ist. Eine lokale Testdatenbank mit dem alten Stand von Migration 12 muss neu angelegt werden.
 
@@ -80,6 +80,8 @@ Migration 12 wurde dafür direkt ergänzt (eine Spalte). Das geht, weil sie auf 
 **Für später:** Sobald ein Release mit Updater draußen ist, bricht jeder weitere neue Pfad außerhalb von `app/` und `public/` das Update aller älteren Installationen. Neue Beilagen dann nicht mehr ins Update-Paket legen oder eine Zwischenversion vorschalten.
 
 ## 8. Tests
+
+Die Endzahlen sind auf einem sauberen Export von Commit `0e0bb5f` gemessen, ohne die Änderungen der zweiten Opus-Sitzung (Bericht 60), die zu diesem Zeitpunkt uncommittet im Arbeitsordner lagen.
 
 - `tests/run.php` vorher: 2 328 Prüfungen, 0 Fehler. **Nachher: 2 339 Prüfungen, 0 Fehler.**
 - Gegenprobe, neue Tests gegen den alten Code: 10 Fehler. B1 bis B5 waren also echt.
