@@ -6,7 +6,7 @@ Kein Server, nichts hochgeladen, nichts gepusht.
 
 ## 1. Urteil
 
-**In Ordnung, weiter zur Fable-Prüfung.** Kein Befund „hoch“. Ein Befund „mittel“ (B1) und sieben „niedrige“ sind behoben; was davon keinen Test hat, steht dabei. Einen Weg an der Schlüsselprüfung vorbei habe ich nicht gefunden: Ein Schlüssel öffnet nur die vier vorgesehenen Wege, und die liefern nur aus. Offen sind Hinweise und zwei Fragen an Lutz. Vor dem ersten echten Schlüssel bleibt die Messung auf all-inkl (T5) Bedingung.
+**In Ordnung, weiter zur Fable-Prüfung.** Kein Befund „hoch“. Ein Befund „mittel“ (B1) und acht „niedrige“ sind behoben; was davon keinen Test hat, steht dabei. Einen Weg an der Schlüsselprüfung vorbei habe ich nicht gefunden: Ein Schlüssel öffnet nur die vier vorgesehenen Wege, und die liefern nur aus. Offen sind Hinweise und zwei Fragen an Lutz. Vor dem ersten echten Schlüssel bleibt die Messung auf all-inkl (T5) Bedingung.
 
 ## 2. Befunde, behoben
 
@@ -20,6 +20,7 @@ Kein Server, nichts hochgeladen, nichts gepusht.
 | B6 | niedrig | **Abhol-Skript.** Nach Stromausfall oder `kill -9` blieb `.arbeit.…` für immer liegen: mit dem Schlüssel im Klartext (Rechte 600) und bis zu einem ganzen Paket. Außerdem: führende Nullen in der Liste des Servers brachten die Rechnung durcheinander, und bei leerer Aufbewahrungsliste wären alle Pakete gelöscht worden (nur denkbar, nicht nachgestellt). | Reste werden nach dem Setzen der Sperre entfernt (Test); Zahlen nur ohne führende Null; leere Liste bricht ab (beides ohne eigenen Test). |
 | B7 | niedrig | **H10 hatte eine zweite Stelle.** Die Seite „Veröffentlichen“ setzt nach ihrem Probelauf „nichts offen“; wurde währenddessen gespeichert, verschwand das Band. Außerdem zählte schon das Ansehen dieser Seite als Speichern. | Gleicher Vergleich wie in H10; nur echtes Speichern zählt. Test nur für den zweiten Teil; das Wettrennen selbst ist nicht nachgestellt. |
 | B8 | niedrig | **Migration 12 und die ganze Funktion fehlten im `CHANGELOG.md`**, obwohl Migrationen dort immer genannt werden. Der Text wird im Release und auf der Update-Seite gezeigt. | Eintrag ergänzt. |
+| B9 | niedrig | **Das Testskript ließ je Lauf anonyme Docker-Volumes liegen** (`docker rm` ohne `-v`). | Behoben, nachgezählt. Die schon vorhandenen sind nicht gelöscht, das braucht ein Ja von Lutz. |
 
 Migration 12 wurde dafür direkt ergänzt (eine Spalte). Das geht, weil sie auf keinem Server liegt und nicht gepusht ist. Eine lokale Testdatenbank mit dem alten Stand von Migration 12 muss neu angelegt werden.
 

@@ -13,7 +13,7 @@ ok() { printf '  ✓ %s\n' "$1"; pass=$((pass + 1)); }
 bad() { printf '  ✗ %s\n' "$1"; failn=$((failn + 1)); }
 t() { local n=$1; shift; if "$@"; then ok "$n"; else bad "$n"; fi; }
 cleanup() {
-  docker rm -f $id-app $id-proxy $id-hol >/dev/null 2>&1
+  docker rm -f -v $id-app $id-proxy $id-hol >/dev/null 2>&1
   docker network rm $id >/dev/null 2>&1
   rm -rf "$work"
 }
