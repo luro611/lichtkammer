@@ -83,7 +83,7 @@ PHP
 docker cp "$work/daten.php" $id-app:/tmp/daten.php
 token=$(docker exec -u www-data $id-app php /tmp/daten.php) || exit 1
 [[ $token == lkb_* ]] || { echo "kein Schlüssel: $token"; exit 1; }
-frei() { docker exec -u www-data $id-app php /tmp/daten.php frei; }
+frei() { docker exec -u www-data $id-app php /tmp/daten.php frei; sleep 1; } # sleep: Paketordner heißen nach der Sekunde, zwei Läufe in derselben wären ein Fehler
 
 hol() { docker exec -e CURL_CA_BUNDLE=/tmp/cert.pem $id-hol "$@"; }
 docker exec $id-proxy cat /etc/proxy/cert.pem | docker exec -i $id-hol tee /tmp/cert.pem >/dev/null
