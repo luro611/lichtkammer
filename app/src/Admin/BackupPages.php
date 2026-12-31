@@ -110,6 +110,8 @@ trait BackupPages
         $tid = $id === null ? null : $this->tokens()->revoke($id);
         if ($tid !== null) {
             $this->auditLog('backup_token_revoked', $sess, 'key=' . $tid, $req);
+        } elseif ($id !== null) {
+            $this->tokens()->dismiss($id); // schon automatisch widerrufen: nur den Hinweis ausblenden
         }
         return Response::redirect('/admin/sicherung');
     }

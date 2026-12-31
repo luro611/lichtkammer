@@ -89,7 +89,7 @@ $parts = $sum['parts'];
         <td><?= $t['last_used_at'] === null ? 'noch nie' : $e(gmdate('d.m.Y H:i', (int) $t['last_used_at']) . ' UTC') . ' <span class="mono small muted">' . $e((string) $t['last_ip_prefix']) . '</span>' ?></td>
         <td><?= (int) $t['use_count'] ?><?= (int) $t['orig_count'] > 0 ? ' · ' . (int) $t['orig_count'] . ' Original(e), ' . $h((int) $t['orig_bytes']) : '' ?></td>
         <td><?= $e((string) $t['status']) ?></td>
-        <td><?php if ($t['revoked_at'] === null): ?><form method="post" action="/admin/sicherung/schluessel/<?= (int) $t['id'] ?>/widerrufen"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button class="btn ghost small" type="submit">Widerrufen</button></form><?php endif; ?></td>
+        <td><?php if ($t['revoked_at'] === null || $t['revoke_reason'] !== ''): ?><form method="post" action="/admin/sicherung/schluessel/<?= (int) $t['id'] ?>/widerrufen"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button class="btn ghost small" type="submit"><?= $t['revoked_at'] === null ? 'Widerrufen' : 'Hinweis ausblenden' ?></button></form><?php endif; ?></td>
       </tr>
 <?php endforeach; ?>
     </tbody>

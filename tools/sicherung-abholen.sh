@@ -192,6 +192,10 @@ liste_holen() {
     { n = split($4, p, /[\/.]/)
       if (n != 3 || length(p[1]) != 2 || p[1] !~ /^[0-9a-f]+$/ || length(p[2]) != 24 || p[2] !~ /^[0-9a-f]+$/ || length(p[3]) < 2 || length(p[3]) > 5 || p[3] !~ /^[a-z0-9]+$/ || $4 != p[1] "/" p[2] "." p[3]) exit 1 }
   ' "$arbeit/liste" || fehler "die Liste des Servers enthält eine unerlaubte Zeile; nichts davon wird benutzt"
+  # Originale, die der Server selbst nicht mehr als Datei hat; sie fehlen in Liste und Paket
+  serverfehlt=$(kopfwert x-lichtkammer-fehlend)
+  [[ $serverfehlt =~ ^[0-9]{1,9}$ ]] || serverfehlt=0
+  serverfehlt=$((10#$serverfehlt))
 }
 
 # ------------------------------------------------------------------ Prüfen und Trockenlauf
@@ -210,6 +214,7 @@ if [ "$modus" = pruefen ]; then
     fi
   done < "$arbeit/liste"
   [ $((schlecht + fehlt)) = 0 ] || fehler "Prüfung: $schlecht beschädigt, $fehlt fehlen (von $n)"
+  [ "$serverfehlt" = 0 ] || fehler "die $n Originale der Liste sind lokal in Ordnung, aber auf dem Server fehlen $serverfehlt Original(e) als Datei"
   meldung "Prüfung bestanden: $n Originale"
   exit 0
 fi
@@ -221,6 +226,7 @@ if [ "$modus" = trocken ]; then
     if [ ! -f "$datei" ] || [ "$(groesse "$datei")" != "$gr" ]; then n=$((n + 1)); bytes=$((bytes + gr)); fi
   done < "$arbeit/liste"
   meldung "Trockenlauf: ein Paket und $n Original(e), $bytes Bytes. Nichts geholt."
+  [ "$serverfehlt" = 0 ] || printf 'HINWEIS: auf dem Server fehlen %s Original(e) als Datei\n' "$serverfehlt" >&2
   exit 0
 fi
 
@@ -298,6 +304,9 @@ while IFS=$'\t' read -r nr sha gr rel; do
 done < "$arbeit/liste"
 meldung "Originale: $neu neu geholt, $weg nicht mehr vorhanden, $problem mit Fehler"
 [ "$problem" = 0 ] || fehler "$problem Original(e) konnten nicht geholt werden"
+
+# Vor der Aufbewahrung: solange auf dem Server Originale fehlen, wird kein älteres Paket gelöscht
+[ "$serverfehlt" = 0 ] || fehler "auf dem Server fehlen $serverfehlt Original(e) als Datei; Paket und Originale sind abgelegt, aber das Paket ist unvollständig. Ältere Pakete bleiben. Bitte im Admin unter Verwaltung → Sicherung nachsehen"
 
 # ------------------------------------------------------------------ Aufbewahrung (nur Paketordner, nie Originale)
 behalten=$(

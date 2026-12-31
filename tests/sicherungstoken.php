@@ -81,6 +81,11 @@ check('Token: erneutes Absenden erzeugt keinen zweiten Schlüssel', $again->stat
 $ping = $api('ping', $token);
 check('Token: ping nennt den Namen, ohne Cookie, no-store', $ping->status === 200 && $ping->body === "Geheimname-homeserver\n" && $ping->cookies === [] && $ping->headers['Cache-Control'] === 'private, no-store' && !isset($ping->headers['Access-Control-Allow-Origin']));
 $list = $api('liste', $token);
+check('Token: Liste meldet 0 fehlende Originale', ($list->headers['X-Lichtkammer-Fehlend'] ?? '') === '0');
+rename($s . '/orig/' . $rel1, $s . '/orig-weg');
+$gap = $api('liste', $token);
+rename($s . '/orig-weg', $s . '/orig/' . $rel1);
+check('Token: Liste meldet ein auf dem Server fehlendes Original', ($gap->headers['X-Lichtkammer-Fehlend'] ?? '') === '1' && substr_count($gap->body, "\n") === 1);
 check('Token: Liste mit Nummer, Prüfsumme, Größe, Pfad', $list->status === 200 && str_contains($list->body, $id1 . "\t" . hash('sha256', $bytes1) . "\t" . strlen($bytes1) . "\t" . $rel1 . "\n") && substr_count($list->body, "\n") === 2);
 $pkg = $api('paket', $token);
 $tar = $body($pkg);
@@ -257,6 +262,8 @@ $uid = (int) $db->value("SELECT id FROM users WHERE username = 'lutz'");
 $db->run("INSERT INTO users(username, role, password_hash, created_at, webauthn_handle) VALUES('zweit', 'admin', 'x', 1, 'h-zweit')");
 $svc->accounts->createReenroll($db->lastId(), $uid, '203.0.113.0/24');
 check('Token: Zurücksetzen des Kontos widerruft dessen Schlüssel', (int) $db->value('SELECT COUNT(*) FROM backup_tokens WHERE revoked_at IS NULL') === 0);
+$auto = static fn (): int => count(array_filter($tk->warnings(), static fn (string $w): bool => str_contains($w, 'automatisch widerrufen')));
+check('Token: automatischer Widerruf steht im Hinweisband, von Hand widerrufener nicht', $auto() > 0 && !str_contains(implode(' ', $tk->warnings()), '„eins“ wurde automatisch'));
 
 // Sperren widerruft endgültig
 $db->run("UPDATE users SET totp_confirmed_at = 1 WHERE username IN ('lutz', 'zweit')"); // sonst gilt „zweit“ als letzter aktiver Administrator
@@ -268,6 +275,19 @@ $svc->accounts->setDisabled($uid, $zid, true, '203.0.113.0/24');
 $svc->accounts->setDisabled($uid, $zid, false, '203.0.113.0/24');
 check('Token: Sperren widerruft die Schlüssel, Entsperren macht sie nicht wieder gültig', $db->value("SELECT revoked_at FROM backup_tokens WHERE name = 'zweit'") !== null
     && $events('backup_token_revoked') === $revoked + 1 && in_array($api('ping', $zk)->status, [401, 404], true) && $db->value('SELECT disabled_at FROM users WHERE id = ?', [$zid]) === null);
+
+// Herabstufen widerruft endgültig
+$dk = (new Tokens($db, $A['clock']))->create('herab', 90, $zid, 'x-herab')['token'];
+check('Token: neuer Schlüssel nimmt den Hinweis auf automatischen Widerruf weg', $api('ping', $dk)->status === 200 && $auto() === 0);
+$svc->accounts->setRole($uid, $zid, 'editor', '203.0.113.0/24');
+$svc->accounts->setRole($uid, $zid, 'admin', '203.0.113.0/24');
+check('Token: Herabstufen widerruft die Schlüssel, die Rolle zurück macht sie nicht wieder gültig', $api('ping', $dk)->status === 404 && $auto() === 1);
+$did = (int) $db->value("SELECT id FROM backup_tokens WHERE name = 'herab'");
+$db->run('UPDATE users SET totp_secret_enc = ? WHERE id = ?', [$svc->keys->encrypt($sa['secret'], 'users:totp:' . $uid), $uid]); // oben zurückgesetzt
+$b = lk_login($A, 'lutz', TEST_PASSWORD, $sa['secret']);
+$dp = $form();
+$b->post('/admin/sicherung/schluessel/' . $did . '/widerrufen', ['_csrf' => TestBrowser::csrf($dp)]);
+check('Token: Hinweis lässt sich ausblenden, der Schlüssel bleibt widerrufen', str_contains($dp->body, 'Hinweis ausblenden') && $auto() === 0 && $db->value('SELECT revoked_at FROM backup_tokens WHERE id = ?', [$did]) !== null);
 
 // Notfall-Reset
 $N = lk_make($s . '/n', ['LK_RESET_TOKEN' => TEST_RESET_TOKEN]);

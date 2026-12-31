@@ -136,7 +136,8 @@ Danach den Ordner `wiederher` wieder löschen. Nach einer Wiederherstellung sind
 | Meldung | Bedeutung |
 |---|---|
 | `401` | Schlüssel abgelaufen, widerrufen oder falsch. |
-| `ping: 404` | Auf dem Server gibt es keinen gültigen Schlüssel, oder `LK_URL` stimmt nicht. |
+| `ping: 404` | Auf dem Server gibt es keinen gültigen Schlüssel, oder `LK_URL` stimmt nicht. Sperren, Zurücksetzen oder Herabstufen des Kontos, das den Schlüssel erzeugt hat, widerruft ihn; das Band im Admin sagt es. |
+| „auf dem Server fehlen … Original(e)“ | Der Server hat Fotos in der Datenbank, deren Original nicht mehr als Datei da ist. Das Paket ist abgelegt, der Lauf zählt aber nicht als Erfolg, und ältere Pakete werden nicht gelöscht. Im Admin unter Verwaltung → Sicherung nachsehen; die Originale liegen meist noch unter `originale/`. |
 | `429` und lange Pause | Zu viele Abrufe; am nächsten Tag noch einmal. Warst du das nicht, im Admin nachsehen und den Schlüssel widerrufen. |
 | „unerlaubte Zeile“, „unerlaubten …“ | Die Antwort des Servers sieht nicht nach Lichtkammer aus. Nichts davon wurde benutzt; Server prüfen. |
 

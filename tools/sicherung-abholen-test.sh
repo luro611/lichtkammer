@@ -65,7 +65,7 @@ cat > "$work/daten.php" <<'PHP'
 require '/var/www/html/app/bootstrap.php';
 $c = Lichtkammer\Config::load('/var/www/html/app', '/var/www/html/public', getenv());
 $s = Lichtkammer\Auth\Services::create($c);
-if (($argv[1] ?? '') === 'frei') { $s->db->run('DELETE FROM login_attempts'); exit; }
+if (($argv[1] ?? '') === 'frei') { $s->db->run('DELETE FROM login_attempts'); $s->db->run('UPDATE backup_tokens SET pkg_count = 0'); exit; }
 $s->db->run("INSERT INTO users(username, role, password_hash, totp_confirmed_at, totp_secret_enc, created_at, webauthn_handle) VALUES('test','admin','x',1,'x',1,'h')");
 // echt verschlüsselter zweiter Faktor: die Wiederherstellung prüft daran den Schlüssel
 $s->db->run('UPDATE users SET totp_secret_enc = ? WHERE id = 1', [$s->keys->encrypt('JBSWY3DPEHPK3PXP', 'users:totp:1')]);
@@ -132,6 +132,19 @@ frei
 hol bash -c 'cd /aus/ziel/pakete && for d in 2025-01-03T030000 2025-01-20T030000 2025-02-01T030000 2025-02-02T030000 2025-02-02T040000 2025-03-01T030000; do mkdir $d; done; mkdir fremd'
 t "Lauf mit alten Ordnern" lauf gut
 t "behalten: neueste Tage und Monatserste, fremde Ordner bleiben, Originale unberührt" hol bash -c 'cd /aus/ziel/pakete && ls | tr "\n" " " | tee /dev/stderr | grep -q "2025-02-02T040000 2025-03-01T030000 .*fremd" && [ ! -e 2025-01-03T030000 ] && [ ! -e 2025-02-02T030000 ] && [ "$(find ../originale -type f ! -name "*.defekt-*" | wc -l)" = 2 ]'
+
+echo "== Original fehlt auf dem Server"
+frei
+o=/var/lib/lichtkammer/originals
+docker exec -u www-data $id-app bash -c "cd $o && f=\$(find . -name '*.jpg' -size -100k | head -1) && echo \$f > /tmp/weg && mv \$f /tmp/weg.jpg"
+hol bash -c 'mkdir /aus/ziel/pakete/2025-01-04T030000 && cp /aus/ziel/letzter-erfolg /tmp/erfolg'
+vor=$(hol bash -c 'ls /aus/ziel/pakete | wc -l')
+t "Lauf endet mit Fehler" eval '! lauf gut && meldet "fehlen 1 Original"'
+t "… Paket abgelegt, nichts gelöscht, kein Erfolg vermerkt" hol bash -c "[ \$(ls /aus/ziel/pakete | wc -l) = $((vor + 1)) ] && [ -d /aus/ziel/pakete/2025-01-04T030000 ] && cmp -s /aus/ziel/letzter-erfolg /tmp/erfolg"
+t "… auch --pruefen meldet es" eval '! lauf gut --pruefen && meldet "fehlen 1 Original"'
+docker exec -u www-data $id-app bash -c "cd $o && mv /tmp/weg.jpg \$(cat /tmp/weg)"
+frei
+t "danach wieder ein erfolgreicher Lauf" lauf gut
 
 echo "== Abweisen"
 frei

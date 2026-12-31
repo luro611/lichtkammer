@@ -340,3 +340,9 @@ Stattdessen: Der Paketordner enthält **keine** Verknüpfung. Das Skript bekommt
 
 - **P7, Paket:** Nur ein unkomprimiertes `tar`, das mit `MANIFEST.json` beginnt, wird angenommen; die Größengrenze gilt auch, wenn der Server keine Länge nennt.
 - **P10, Hinweisband „älter als 3 Tage“:** Gemessen wird an der letzten vollständig gesendeten Sicherung (`last_backup_at`), nicht an „Zuletzt benutzt“. Eine Sicherung über den Browser zählt mit.
+
+**Entscheidungen von Lutz (31.12.2026, nach Bericht `60`), gebaut:**
+
+- **D1:** Wird ein Schlüssel automatisch widerrufen (Sperren, Zurücksetzen, Notfall-Reset, Herabstufen), sagt das Hinweisband es, solange kein Schlüssel gilt; es endet mit einem neuen Schlüssel oder „Hinweis ausblenden“ (Spalte `revoke_reason`).
+- **D2:** `liste` nennt in der Kopfzeile `X-Lichtkammer-Fehlend` die Zahl der Originale, die auf dem Server nicht als Datei vorliegen. Das Skript legt alles ab, löscht aber keine älteren Pakete und endet mit Fehler.
+- **Herabstufen** widerruft die Schlüssel des Kontos endgültig, wie das Sperren (ergänzt Abschnitt 13, Punkt 1).

@@ -59,6 +59,7 @@ final class Tokens
                 'INSERT INTO backup_tokens(name, token_id, secret_hash, once_hash, created_at, created_by, expires_at) VALUES(?,?,?,?,?,?,?)',
                 [$name, $tid, hash('sha256', $secret), hash('sha256', $once), $now, $userId, $now + $days * 86400],
             );
+            $this->db->run("UPDATE backup_tokens SET revoke_reason = ''"); // ein neuer Schlüssel ist da: Hinweis auf automatisch widerrufene erledigt
             return ['token' => 'lkb_' . $tid . '_' . $secret, 'tid' => $tid, 'error' => null];
         });
     }
@@ -66,6 +67,12 @@ final class Tokens
     public function onceUsed(string $once): bool
     {
         return $once === '' || $this->db->value('SELECT 1 FROM backup_tokens WHERE once_hash = ?', [hash('sha256', $once)]) !== null;
+    }
+
+    /** Hinweis auf einen automatisch widerrufenen Schlüssel ausblenden. */
+    public function dismiss(int $id): void
+    {
+        $this->db->run("UPDATE backup_tokens SET revoke_reason = '' WHERE id = ?", [$id]);
     }
 
     /** @return string|null Kennung des widerrufenen Schlüssels oder null */
@@ -81,13 +88,13 @@ final class Tokens
         });
     }
 
-    /** Alle Schlüssel eines Kontos widerrufen (Zurücksetzen, Notfall-Reset; P9). Läuft in der Transaktion des Aufrufers. */
+    /** Alle Schlüssel eines Kontos widerrufen (Zurücksetzen, Notfall-Reset, Sperren, Herabstufen). Der Grund „konto“ löst das Hinweisband aus, sonst endete die Sicherung still (Prüfung 60, D1). Läuft in der Transaktion des Aufrufers. */
     public static function revokeForUser(Database $db, Audit $audit, int $userId, int $now, string $ipPrefix): void
     {
         foreach ($db->all('SELECT token_id FROM backup_tokens WHERE created_by = ? AND revoked_at IS NULL', [$userId]) as $r) {
             $audit->log('backup_token_revoked', $userId, 'key=' . $r['token_id'], $ipPrefix);
         }
-        $db->run('UPDATE backup_tokens SET revoked_at = ? WHERE created_by = ? AND revoked_at IS NULL', [$now, $userId]);
+        $db->run("UPDATE backup_tokens SET revoked_at = ?, revoke_reason = 'konto' WHERE created_by = ? AND revoked_at IS NULL", [$now, $userId]);
     }
 
     public function anyActive(): bool
@@ -197,6 +204,9 @@ final class Tokens
             $name = '„' . $t['name'] . '“';
             if ($active === [] && in_array($t['status'], ['abgelaufen', 'ungültig (Konto)'], true)) { // sonst endet die Sicherung still (Prüfung 59, B3)
                 $w[] = 'Der Sicherungs-Schlüssel ' . $name . ' gilt nicht mehr (' . ($t['status'] === 'abgelaufen' ? 'abgelaufen' : 'das Konto ist gesperrt oder kein Administrator mehr') . '), der Homeserver holt damit keine Sicherung. Bitte einen neuen erzeugen oder diesen widerrufen.';
+            }
+            if ($active === [] && $t['revoke_reason'] !== '') {
+                $w[] = 'Der Sicherungs-Schlüssel ' . $name . ' wurde automatisch widerrufen, weil das Konto ' . $t['username'] . ' gesperrt, zurückgesetzt oder herabgestuft wurde. Der Homeserver holt keine Sicherung mehr. Bitte einen neuen erzeugen (Verwaltung → Sicherung) oder den Hinweis dort ausblenden.';
             }
             if ($t['status'] === 'aktiv' && (int) $t['expires_at'] - $now <= 30 * 86400) {
                 $w[] = 'Der Sicherungs-Schlüssel ' . $name . ' läuft am ' . gmdate('d.m.Y', (int) $t['expires_at']) . ' ab. Bitte rechtzeitig einen neuen erzeugen.';

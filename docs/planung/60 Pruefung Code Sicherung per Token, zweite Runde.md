@@ -23,6 +23,8 @@ Nichts auf dem Server, nichts gepusht.
 2. **D2 (mittel): Fehlende Originale werden verschwiegen.** Liegen Originale auf dem Server nicht als Datei vor (falscher `LK_ORIGINALS_DIR`, Datenverlust), fehlen sie still in Liste und Paket, und das Skript meldet Erfolg. Das Archiv auf dem Homeserver bleibt unberührt, aber ein Ordner aus so einem Paket ist unvollständig. Empfehlung: Der Server nennt die Zahl in einer Kopfzeile, das Skript behält das Paket, endet aber mit Fehler, damit der Wächter anschlägt.
 3. **Herabstufen** (Frage 1 aus Bericht 59) ist weiter offen. Ich teile die Empfehlung: endgültig widerrufen.
 
+**Nachtrag 31.12.2026:** Lutz hat allen drei zugestimmt; gebaut in derselben Sitzung (Opus 5.6), Tests ergänzt. Tests danach: 2 346 Prüfungen ohne Fehler, Abhol-Skript 45 von 45, Probe A 8 bestanden und 2 übersprungen. Von keiner zweiten Sitzung geprüft: Fable sieht diese Änderungen mit an (`Tokens`, `Accounts::setRole`, Kopfzeile in `BackupApi`, Skript). Migration 12 hat dafür die Spalte `revoke_reason` bekommen; eine lokale Testdatenbank mit altem Stand von Migration 12 muss neu angelegt werden.
+
 ## 4. Für Fable
 
 - **D3 (niedrig, vorher schon so):** `Update/DbRestore` löscht `trusted_devices` nicht. Vertraute Geräte, die nach dem Update beendet wurden, gelten nach dem Rückweg wieder; `Restore` löscht sie. Vertrauenskern, darum nicht geändert. Gehört zu H-a aus Bericht 59.

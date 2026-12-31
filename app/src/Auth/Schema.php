@@ -335,6 +335,7 @@ CREATE TABLE backup_tokens (
     created_by INTEGER NOT NULL REFERENCES users(id),
     expires_at INTEGER NOT NULL,
     revoked_at INTEGER,
+    revoke_reason TEXT NOT NULL DEFAULT '',
     last_used_at INTEGER,
     last_ip_prefix TEXT NOT NULL DEFAULT '',
     use_count INTEGER NOT NULL DEFAULT 0,

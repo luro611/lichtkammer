@@ -114,6 +114,7 @@ final class Accounts
             }
             $this->db->run('UPDATE users SET role = ? WHERE id = ?', [$role, $targetId]);
             if ($role !== 'admin') {
+                Tokens::revokeForUser($this->db, $this->audit, $targetId, $this->clock->now(), $ipPrefix); // endgültig wie beim Sperren (Entscheidung von Lutz, 31.12.2026)
                 $this->voidInvitesBy($targetId);
             }
             $this->audit->log('role_changed', $targetId, 'role=' . $role . ',by=' . $adminId, $ipPrefix);

@@ -124,10 +124,12 @@ trait BackupApi
     private function apiList(Request $req, array $p, array $t, string $prefix): Response
     {
         $out = '';
-        foreach ($this->backup()->originals()['rows'] as $r) {
+        $o = $this->backup()->originals();
+        foreach ($o['rows'] as $r) {
             $out .= $r['id'] . "\t" . $r['sha'] . "\t" . $r['size'] . "\t" . $r['rel'] . "\n";
         }
-        return self::apiText($out);
+        // Originale, die in der Datenbank stehen, aber nicht als Datei vorliegen: Das Skript meldet sie als Fehler (Prüfung 60, D2)
+        return self::apiText($out, 200, ['X-Lichtkammer-Fehlend' => (string) ($o['absent'] + $o['odd'])]);
     }
 
     /** @param array<string,string> $p @param array<string,mixed> $t */
