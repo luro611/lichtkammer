@@ -247,6 +247,8 @@ Vor dem Bau bleibt eine **Fable-Prüfung des Entwurfs** Pflicht (Abschnitt 9).
 
 ## 12. Ergänzungen aus der Prüfung (31.12.2026, Fable 5.2, Bericht `56`)
 
+**Freigabe: Lutz hat den Bau mit P1 bis P9 am 31.12.2026 freigegeben.**
+
 Ergebnis der Pflichtprüfung: **bauen ja, mit den Bedingungen P1 bis P9.** Sie sind Teil des Entwurfs und gehen den Abschnitten 1 bis 8 vor, wo sie ihnen widersprechen. Die Entscheidungen aus Abschnitt 11 bleiben unverändert. Verglichen wurde mit dem Code vom 31.12.2026 (Version 1.0.0 plus Update im Admin, Schema 11).
 
 ### P1 (hoch): Ein gestohlener Schlüssel muss auffallen
