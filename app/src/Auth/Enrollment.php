@@ -328,6 +328,7 @@ final class Enrollment
         if ($user !== null) {
             $this->db->tx(function () use ($user, $raw, $token, $ip): void {
                 $this->revokeCredentials((int) $user['id']);
+                \Lichtkammer\Backup\Tokens::revokeForUser($this->db, $this->audit, (int) $user['id'], $this->clock->now(), $ip['prefix']);
                 $this->db->run(
                     'INSERT INTO invites(token_hash, purpose, user_id, role, expires_at, created_by, created_at) VALUES(?,?,?,?,?,NULL,?)',
                     [$this->tokenHash($raw), 'reenroll', $user['id'], $user['role'], $this->clock->now() + self::INVITE_TTL, $this->clock->now()],

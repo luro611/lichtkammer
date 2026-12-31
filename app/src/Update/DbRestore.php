@@ -6,7 +6,7 @@ namespace Lichtkammer\Update;
 /**
  * Datenbank-Sicherung eines Updates zurückspielen (Entwurf 15, 10.10 D2, F4). Nur aus dem Rückweg des laufenden Update-Vorgangs,
  * nur die Sicherung genau dieses Vorgangs (update/db-vor-<Kennung>.sqlite), nie automatisch. Die ersetzte Datenbank bleibt als
- * `lichtkammer.sqlite.vor-ruecksicherung-<Zeit>` liegen, alle Sitzungen werden verworfen.
+ * `lichtkammer.sqlite.vor-ruecksicherung-<Zeit>` liegen, alle Sitzungen und Sicherungs-Schlüssel werden verworfen.
  *
  * Absichtlich nur mit PDO, nie mit der Klasse Database: Die würde die zurückgespielte (ältere) Datenbank mit dem Code, der
  * gerade noch im Speicher ist, sofort wieder vorwärts migrieren.
@@ -95,7 +95,19 @@ final class DbRestore
         } catch (\Throwable) {
             $sessions = false;
         }
-        $line = json_encode(['t' => $now, 'e' => 'update_db_restored', 'sessions_ended' => $sessions]) . "\n";
+        // Sicherungs-Schlüssel ebenfalls verwerfen: ein nach dem Update widerrufener wäre sonst wieder gültig (Entwurf 41, P5)
+        $tokens = true;
+        try {
+            $pdo = new \PDO('sqlite:' . $live, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+            $pdo->exec('PRAGMA busy_timeout = 5000');
+            if ($pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'backup_tokens'")->fetchColumn() !== false) {
+                $pdo->exec('DELETE FROM backup_tokens');
+            }
+            $pdo = null;
+        } catch (\Throwable) {
+            $tokens = false;
+        }
+        $line = json_encode(['t' => $now, 'e' => 'update_db_restored', 'sessions_ended' => $sessions, 'backup_tokens_removed' => $tokens]) . "\n";
         $log = $dataDir . '/update/log.jsonl';
         if (is_dir(dirname($log))) {
             @file_put_contents($log, $line, FILE_APPEND | LOCK_EX);

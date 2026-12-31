@@ -19,6 +19,7 @@ final class Audit
         'device_trusted', 'device_trust_used', 'device_trust_rejected',
         'folder_created', 'folder_renamed', 'media_moved', 'media_trashed', 'media_restored', 'media_purged', 'file_uploaded', 'file_renamed', 'file_public_changed', 'folder_gallery_created', 'media_upload_run', 'backup_restored', 'originals_restored', 'backup_confirmed', 'backup_package', 'backup_originals', 'variants_start', 'variants_done',
         'update_started', 'update_installed', 'update_rejected', 'update_rolled_back', 'update_db_restored',
+        'backup_token_created', 'backup_token_revoked', 'backup_token_locked', 'backup_token_address', 'backup_token_refetch',
     ];
 
     public function __construct(private readonly Database $db, private readonly Keys $keys, private readonly Clock $clock)

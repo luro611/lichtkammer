@@ -65,6 +65,47 @@ $parts = $sum['parts'];
 <?php endif; ?>
   </div>
 
+  <h2 class="h-sec" id="schluessel">Abruf für den Homeserver</h2>
+  <p>Mit einem Sicherungs-Schlüssel holt ein eigener Rechner die Sicherung ohne Passwort und Code ab. Der Schlüssel darf nur die Sicherung lesen. Wer ihn hat, bekommt aber <strong>alle Daten samt Originalen</strong>.</p>
+<?php if (!empty($tokenError)): ?><div class="notice error" role="alert"><?= $e($tokenError) ?></div><?php endif; ?>
+<?php if (!empty($newToken)): ?>
+  <div class="notice ok" role="status">
+    <p><strong>Dieser Schlüssel wird nur jetzt angezeigt.</strong></p>
+    <p><input class="mono" id="bk-token" type="text" readonly size="62" value="<?= $e($newToken) ?>" aria-label="Sicherungs-Schlüssel"> <button class="btn ghost small" type="button" data-copy="bk-token">Kopieren</button></p>
+    <p class="small">Zum Testen die Zeile <span class="mono">Authorization: Bearer &lt;Schlüssel&gt;</span> in eine Datei mit Rechten 600 legen und aufrufen:</p>
+    <p class="mono wrap small">curl --proto '=https' -H @kopf.txt <?= $e($baseUrl) ?>/admin/api/sicherung/ping</p>
+  </div>
+  <script src="<?= $e($asset('/assets/js/kopieren.js')) ?>" defer></script>
+<?php endif; ?>
+<?php if ($tokens !== []): ?>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Name</th><th>Erstellt</th><th>Läuft ab</th><th>Zuletzt benutzt</th><th>Abrufe</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+<?php foreach ($tokens as $t): ?>
+      <tr>
+        <td><?= $e((string) $t['name']) ?> <span class="mono small muted"><?= $e((string) $t['token_id']) ?></span></td>
+        <td><?= $e(gmdate('d.m.Y', (int) $t['created_at'])) ?> von <?= $e((string) $t['username']) ?></td>
+        <td><?= $e(gmdate('d.m.Y', (int) $t['expires_at'])) ?></td>
+        <td><?= $t['last_used_at'] === null ? 'noch nie' : $e(gmdate('d.m.Y H:i', (int) $t['last_used_at']) . ' UTC') . ' <span class="mono small muted">' . $e((string) $t['last_ip_prefix']) . '</span>' ?></td>
+        <td><?= (int) $t['use_count'] ?><?= (int) $t['orig_count'] > 0 ? ' · ' . (int) $t['orig_count'] . ' Original(e), ' . $h((int) $t['orig_bytes']) : '' ?></td>
+        <td><?= $e((string) $t['status']) ?></td>
+        <td><?php if ($t['revoked_at'] === null): ?><form method="post" action="/admin/sicherung/schluessel/<?= (int) $t['id'] ?>/widerrufen"><input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><button class="btn ghost small" type="submit">Widerrufen</button></form><?php endif; ?></td>
+      </tr>
+<?php endforeach; ?>
+    </tbody>
+  </table></div>
+<?php endif; ?>
+  <form class="card form" method="post" action="/admin/sicherung/schluessel">
+    <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>">
+    <input type="hidden" name="once" value="<?= $e($once) ?>">
+    <label class="field"><span>Name (z. B. homeserver)</span><input name="name" maxlength="40" required></label>
+    <label class="field"><span>Gültig</span><select name="days"><option value="90">90 Tage</option><option value="365" selected>1 Jahr</option><option value="730">2 Jahre</option></select></label>
+    <label class="field"><span>Aktuelles Passwort</span><input name="current_password" type="password" autocomplete="current-password" required></label>
+    <label class="field"><span>Aktueller Code aus der App</span><input name="code" class="mono" inputmode="numeric" autocomplete="one-time-code" required></label>
+    <button class="btn" type="submit">Schlüssel erzeugen</button>
+    <p class="small muted">Höchstens 3 gültige Schlüssel. Jeder Code gilt nur einmal.</p>
+  </form>
+
   <h2 class="h-sec">Wieder einspielen</h2>
   <p>Auf einem neuen Server beginnt das Einspielen bei der Ersteinrichtung (Link „Stattdessen eine Sicherung einspielen“). Die Originale holt <a href="/admin/wiederherstellung">diese Seite</a> danach zurück. Prüfe die Sicherung einmal auf einem Testserver, bevor du dich darauf verlässt.</p>
 </section>

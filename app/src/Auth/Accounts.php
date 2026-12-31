@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Lichtkammer\Auth;
 
+use Lichtkammer\Backup\Tokens;
+
 /** Kontoverwaltung durch Administratoren: Einladung, Rücksetz-Link, Sperren, Rolle. Konten werden nie gelöscht. */
 final class Accounts
 {
@@ -60,6 +62,7 @@ final class Accounts
             $this->db->run('DELETE FROM recovery_codes WHERE user_id = ?', [$targetId]);
             $this->db->run("UPDATE invites SET used_at = ? WHERE user_id = ? AND purpose = 'reenroll' AND used_at IS NULL", [$now, $targetId]);
             $this->sessions->destroyForUser($targetId);
+            Tokens::revokeForUser($this->db, $this->audit, $targetId, $now, $ipPrefix);
             $this->db->run(
                 'INSERT INTO invites(token_hash, purpose, user_id, role, expires_at, created_by, created_at) VALUES(?,?,?,?,?,?,?)',
                 [$this->keys->hmac('ids', $raw), 'reenroll', $targetId, $t['role'], $now + Enrollment::INVITE_TTL, $adminId, $now],

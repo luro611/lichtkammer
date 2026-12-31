@@ -323,6 +323,31 @@ CREATE TABLE slug_history (
 );
 CREATE INDEX slug_history_slug ON slug_history(kind, old_slug);
 SQL,
+            // 12: Sicherungs-Schlüssel für den Homeserver (Entwurf 41). Nur additiv (Rollback: Tabelle ignorieren).
+            <<<'SQL'
+CREATE TABLE backup_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    token_id TEXT NOT NULL UNIQUE,
+    secret_hash TEXT NOT NULL,
+    once_hash TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    expires_at INTEGER NOT NULL,
+    revoked_at INTEGER,
+    last_used_at INTEGER,
+    last_ip_prefix TEXT NOT NULL DEFAULT '',
+    use_count INTEGER NOT NULL DEFAULT 0,
+    max_photo_id INTEGER NOT NULL DEFAULT 0,
+    refetch_count INTEGER NOT NULL DEFAULT 0,
+    refetch_day INTEGER NOT NULL DEFAULT 0,
+    pkg_day INTEGER NOT NULL DEFAULT 0,
+    pkg_count INTEGER NOT NULL DEFAULT 0,
+    orig_count INTEGER NOT NULL DEFAULT 0,
+    orig_bytes INTEGER NOT NULL DEFAULT 0,
+    last_orig_at INTEGER
+);
+SQL,
         ];
     }
 

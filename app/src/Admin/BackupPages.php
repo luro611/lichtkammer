@@ -43,13 +43,14 @@ trait BackupPages
     }
 
     /** @param array<string,mixed> $sess */
-    private function backupView(Request $req, array $sess, ?string $error = null, int $status = 200): Response
+    private function backupView(Request $req, array $sess, ?string $error = null, int $status = 200, ?string $newToken = null, ?string $tokenError = null): Response
     {
         $until = $this->backupUntil($req, $sess);
         return $this->page('admin/backup', [
             'title' => 'Sicherung', 'error' => $error, 'sum' => $this->backup()->summary(),
             'confirmed' => $until !== null, 'left' => $until !== null ? max(0, $until - $this->s->clock->now()) : 0,
             'now' => $this->s->clock->now(), 'partMb' => intdiv($this->backup()->partBytes(), 1048576),
+            'tokens' => $this->tokens()->all(), 'baseUrl' => $this->config->baseUrl(), 'once' => bin2hex(random_bytes(16)), 'newToken' => $newToken, 'tokenError' => $tokenError,
         ], $status, $sess);
     }
 
@@ -81,6 +82,36 @@ trait BackupPages
         $until = $this->s->clock->now() + self::BK_TTL;
         $this->auditLog('backup_confirmed', $sess, '', $req);
         return Response::redirect('/admin/sicherung')->withCookie($this->s->cookies->set(self::BK_COOKIE, $until . '.' . $this->backupMac($sess, $until), self::BK_TTL));
+    }
+
+    /** Neuen Sicherungs-Schlüssel erzeugen: wie die Schritte zum Administrator-Konto nur mit Passwort und Code (Prüfung 35, F1). */
+    public function backupTokenCreate(Request $req, array $p, ?array $sess): Response
+    {
+        $once = $req->input('once');
+        if ($this->tokens()->onceUsed($once)) {
+            return $this->backupView($req, $sess, null, 409, null, 'Dieses Formular wurde schon abgeschickt; es entsteht kein zweiter Schlüssel.');
+        }
+        $err = $this->s->auth->confirmSensitive((int) $sess['user_id'], $req->input('current_password'), $req->input('code'));
+        if ($err !== null) {
+            return $this->backupView($req, $sess, null, 400, null, $err);
+        }
+        $r = $this->tokens()->create(trim($req->input('name')), (int) $req->input('days'), (int) $sess['user_id'], $once);
+        if ($r['token'] === null) {
+            return $this->backupView($req, $sess, null, 400, null, $r['error']);
+        }
+        $this->auditLog('backup_token_created', $sess, 'key=' . $r['tid'], $req);
+        return $this->backupView($req, $sess, null, 200, $r['token']); // direkt auf den POST, keine Umleitung, kein Meldungs-Cookie
+    }
+
+    /** Widerruf ohne Bestätigung: er nimmt nur Rechte weg, im Notfall zählt Tempo. */
+    public function backupTokenRevoke(Request $req, array $p, ?array $sess): Response
+    {
+        $id = $this->idParam((string) ($p['id'] ?? ''));
+        $tid = $id === null ? null : $this->tokens()->revoke($id);
+        if ($tid !== null) {
+            $this->auditLog('backup_token_revoked', $sess, 'key=' . $tid, $req);
+        }
+        return Response::redirect('/admin/sicherung');
     }
 
     public function backupPackage(Request $req, array $p, ?array $sess): Response
@@ -129,6 +160,21 @@ trait BackupPages
         if ($f === null) {
             return $this->missing($sess);
         }
+        [$response, $from] = self::rangeFile($req, $f, $id);
+        if ($from === 0) { // nur den Anfang protokollieren, nicht jedes Stück eines Fortsetzens
+            $this->auditLog('backup_originals', $sess, 'photo=' . $id . ',bytes=' . $f['size'], $req);
+        }
+        return $response;
+    }
+
+    /**
+     * Ein Original ganz oder als Bereich (Range) ausliefern; gemeinsam für den Browserweg und den Abruf mit Schlüssel.
+     *
+     * @param array{abs:string,size:int,rel:string,mime:string} $f
+     * @return array{0:Response,1:?int} Antwort und erstes gesendetes Byte (null bei 416)
+     */
+    private static function rangeFile(Request $req, array $f, int $id): array
+    {
         $size = $f['size'];
         $from = 0;
         $len = $size;
@@ -136,8 +182,9 @@ trait BackupPages
         $headers = self::backupHeaders('original-' . $id . '.' . pathinfo($f['rel'], PATHINFO_EXTENSION)) + ['Accept-Ranges' => 'bytes'];
         $range = trim($req->header('Range'));
         if ($range !== '') {
-            if (preg_match('/^bytes=(\d*)-(\d*)$/', $range, $m) !== 1 || ($m[1] === '' && $m[2] === '')) {
-                return new Response('', 416, ['Content-Range' => 'bytes */' . $size]);
+            $unsatisfiable = [new Response('', 416, ['Content-Range' => 'bytes */' . $size]), null];
+            if (preg_match('/^bytes=(\d{0,15})-(\d{0,15})$/D', $range, $m) !== 1 || ($m[1] === '' && $m[2] === '')) {
+                return $unsatisfiable;
             }
             if ($m[1] === '') {
                 $from = $size - min($size, (int) $m[2]);
@@ -147,16 +194,13 @@ trait BackupPages
                 $end = $m[2] === '' ? $size - 1 : min((int) $m[2], $size - 1);
             }
             if ($from >= $size || $end < $from) {
-                return new Response('', 416, ['Content-Range' => 'bytes */' . $size]);
+                return $unsatisfiable;
             }
             $len = $end - $from + 1;
             $status = 206;
             $headers['Content-Range'] = 'bytes ' . $from . '-' . $end . '/' . $size;
         }
-        if ($from === 0) { // nur den Anfang protokollieren, nicht jedes Stück eines Fortsetzens
-            $this->auditLog('backup_originals', $sess, 'photo=' . $id . ',bytes=' . $size, $req);
-        }
-        return Response::file($f['abs'], $from, $len, $status, $headers);
+        return [Response::file($f['abs'], $from, $len, $status, $headers), $from];
     }
 
     /** @return array<string,string> */

@@ -141,7 +141,7 @@ final class Restore
         $db = Database::open($live, $this->config->sqliteWal()); // migriert bei älterem Schema (mit Kopie vor der Migration)
         $db->tx(static function () use ($db): void {
             // Sitzungen, vertraute Geräte, offene Einladungen und Zwischenstände gehören nicht in einen neuen Server (Prüfung 21, M6).
-            foreach (['sessions', 'trusted_devices', 'pending_enrollments', 'login_attempts', 'login_failures', 'uploads'] as $t) {
+            foreach (['sessions', 'trusted_devices', 'pending_enrollments', 'login_attempts', 'login_failures', 'uploads', 'backup_tokens'] as $t) {
                 $db->run("DELETE FROM $t");
             }
             $db->run('DELETE FROM invites WHERE used_at IS NULL');

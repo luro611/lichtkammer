@@ -111,6 +111,9 @@ final class SystemCheck
         $days = $last === null ? null : intdiv($now - (int) $last, 86400);
         $add($last === null ? 'warn' : ($days > 3 ? 'warn' : 'ok'), 'Letzte Sicherung', $last === null ? 'Es wurde noch keine Sicherung heruntergeladen (Verwaltung → Sicherung).' : gmdate('d.m.Y H:i', (int) $last) . ' UTC, vor ' . $days . ' Tag(en)');
 
+        $tw = (new \Lichtkammer\Backup\Tokens($db, $clock))->warnings();
+        $add($tw === [] ? 'ok' : 'warn', 'Sicherungs-Schlüssel', $tw === [] ? 'keine Auffälligkeiten' : implode(' ', $tw));
+
         $add('info', 'Version', Config::VERSION);
         return $o;
     }

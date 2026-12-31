@@ -37,6 +37,12 @@ final class Router
         $this->routes[] = ['method' => $method, 'pattern' => $path, 'regex' => $regex, 'handler' => $handler];
     }
 
+    /** @return list<array{method:string,pattern:string}> */
+    public function patterns(): array
+    {
+        return array_map(static fn (array $r): array => ['method' => $r['method'], 'pattern' => $r['pattern']], $this->routes);
+    }
+
     public function dispatch(Request $request): Response
     {
         $method = $request->method() === 'HEAD' ? 'GET' : $request->method();

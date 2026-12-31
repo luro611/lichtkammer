@@ -29,6 +29,7 @@ final class AdminController
     use ImportPages;
     use RestorePages;
     use BackupPages;
+    use BackupApi;
     use SystemPages;
     use UpdatePages;
     use VariantPages;
@@ -158,6 +159,9 @@ final class AdminController
         $r('POST', '/admin/sicherung/paket', 'backupPackage', false, 'admin');
         $r('GET', '/admin/sicherung/originale', 'backupPart', false, 'admin');
         $r('GET', '/admin/sicherung/original/{id}', 'backupOriginal', false, 'admin');
+        $r('POST', '/admin/sicherung/schluessel', 'backupTokenCreate', false, 'admin');
+        $r('POST', '/admin/sicherung/schluessel/{id}/widerrufen', 'backupTokenRevoke', false, 'admin');
+        $this->registerBackupApi(); // eigene Hülle ohne Sitzung (Entwurf 41, P2)
         $r('GET', '/admin/update', 'updatePage', false, 'admin');
         $r('POST', '/admin/update/hochladen', 'updateUpload', false, 'admin');
         $r('POST', '/admin/update/starten', 'updateStart', false, 'admin');
@@ -211,6 +215,12 @@ final class AdminController
             return $res;
         };
         $method === 'GET' ? $this->router->get($path, $wrapped) : $this->router->post($path, $wrapped);
+    }
+
+    /** Alle eingetragenen Wege (für die Gegenprobe im Test). @return list<array{method:string,pattern:string}> */
+    public function routes(): array
+    {
+        return $this->router->patterns();
     }
 
     public function handle(Request $request): Response
@@ -315,6 +325,7 @@ final class AdminController
             if ($vm['missing'] > 0) {
                 $b[] = $vm['missing'] . ' von ' . $vm['total'] . ' Foto(s) haben keine Bildvarianten' . ($vm['noorig'] > 0 ? ' (davon ' . $vm['noorig'] . ' ohne Original: nur über die Sicherung zurückzuholen)' : '') . '. Die Seite zeigt diese Fotos erst, wenn sie erzeugt sind: Verwaltung → Bildvarianten (/admin/varianten).';
             }
+            $b = array_merge($b, $this->tokens()->warnings());
             $disk = SystemCheck::diskWarning($this->config, $this->s->db, $this->s->clock);
             if ($disk !== null) {
                 $b[] = $disk . ' Mehr dazu: Verwaltung → Systemprüfung.';
