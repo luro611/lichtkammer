@@ -161,8 +161,9 @@ start_stack() { # $1 = Name, Schlüssel kommt aus $probe_key
 
 stage_backup() { # Sicherung in den Bereitstellungsordner im Datenvolume legen
   docker exec -u www-data $cid mkdir -p /var/lib/lichtkammer/data/restore || return 1
-  docker cp "$bk/." $cid:/var/lib/lichtkammer/data/restore/ || return 1
-  docker exec -u root $cid chown -R www-data:www-data /var/lib/lichtkammer/data/restore
+  # Als Strom hinein statt „docker cp“: Die Dateien gehören gleich www-data. Ordner mit Rechten 700 (so legt sie
+  # sicherung-abholen.sh an) könnte root ohne DAC-Rechte im gehärteten Container sonst nicht lesen.
+  COPYFILE_DISABLE=1 tar --no-xattrs -C "$bk" -cf - . | docker exec -i -u www-data $cid tar -xf - -C /var/lib/lichtkammer/data/restore
 }
 
 csrf_of() { # $1 = URL, Cookie-Topf $jar

@@ -41,10 +41,27 @@ Schwache Stelle: Der Test „abgelaufen“ lässt 401 oder 404 zu (404, wenn zu 
 
 - **Entscheidung für die Prüfung:** Wird ein Konto gesperrt oder zum Redakteur und später wiederhergestellt, gelten seine nicht widerrufenen Schlüssel wieder. Das entspricht 3.3 (Prüfung bei jedem Gebrauch). Soll das Sperren widerrufen, ist das eine kleine Änderung.
 - `ping` und `liste` haben keine eigene Mengenbegrenzung (der Entwurf nennt keine).
-- Nicht gebaut (nicht Teil des Auftrags): `tools/sicherung-abholen.sh`, `docs/betrieb/Sicherung-Homeserver.md` (T4, P7, P8), Messung auf all-inkl (T5), Versionsnummer, Release.
+- Nicht gebaut (Block 1): T4 (inzwischen gebaut, siehe Nachtrag unten), Messung auf all-inkl (T5), Versionsnummer, Release.
 - Nicht im Browser angesehen (Oberfläche, Kopierknopf).
 - Prüfung durch Opus, danach Fable.
 
 ## Release
 
 Die Änderung an `app/src/Update/DbRestore.php` (Vertrauenskern) heißt: Das Release mit diesem Baustein braucht die **Wurzelsignatur**.
+
+## Nachtrag 31.12.2026: T4 (Abholen vom Homeserver)
+
+**Gebaut:** `tools/sicherung-abholen.sh` (mit P7 und P8), `tools/sicherung-abholen-test.sh`, `docs/betrieb/Sicherung-Homeserver.md` (systemd-Timer und Cron). Ob das Skript ins Release-Paket gehört, ist offen.
+
+**Test:** `tools/sicherung-abholen-test.sh --mit-probe` gegen Docker-Container (App, TLS-Proxy mit Testzertifikat, Abholer auf Debian): 38 bestanden, 0 Fehler; Wiederherstellungsprobe A mit dem bereitgestellten Ordner 8 bestanden, 2 übersprungen (Schritte mit Anmeldung).
+
+**Geändert an Vorhandenem:** `tools/restore-probe.sh` überträgt die Sicherung als tar-Strom statt mit `docker cp`: Der bereitgestellte Ordner hat Rechte 700, den konnte root im gehärteten Container nicht lesen (im Entwurf, Abschnitt 5, als mögliche Anpassung vorgesehen). Mit einer echten, von Hand geladenen Sicherung ist der neue Weg nicht probiert.
+
+**Abweichungen:**
+1. `curl` ohne `--fail`: Das Skript braucht Statuscode und `Retry-After` und prüft den Code selbst.
+2. Zusätzliche Einstellungen `LK_MAX_WARTEN`, `LK_PAUSE`, `LK_MAX_PAKET_MB`, `LK_MAX_ORIGINAL_MB` (Grenzen gegen einen übernommenen Server).
+3. „30 tägliche Pakete“ heißt: das neueste je Tag, für die letzten 30 Tage mit Lauf.
+4. Beschädigte Originale werden bei `--pruefen` beiseitegelegt, nicht gelöscht.
+
+**Nicht geprüft:** echte Laufzeit mit systemd auf einem LXC, Halbieren der Scheibe bei Zeitüberschreitung, Wächter-Ping, Verhalten auf all-inkl (T5).
+
