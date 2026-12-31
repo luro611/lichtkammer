@@ -95,7 +95,15 @@ $total = $usage['photos'] + $usage['files'];
       <p class="muted mono small">Fotos (JPEG, PNG, WebP, HEIC) bis <?= (int) $maxMb ?> MB · PDF bis <?= (int) $maxFileMb ?> MB · SVG bis 1 MB · Logos und Grafiken als PNG, JPEG, WebP bis 5 MB</p>
     </div>
     <ul id="mqueue" class="queue" aria-live="polite"></ul>
-    <p class="small muted" id="noscriptnote">Zum Hochladen wird JavaScript gebraucht. Ordnen, Umbenennen, Verschieben und Löschen funktionieren auch ohne.</p>
+    <div id="noscriptnote">
+      <form class="card form" method="post" action="/admin/medien/hochladen" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="ordner" value="<?= (int) $folder ?>">
+        <label class="field"><span>Eine Datei hochladen</span><input type="file" name="datei" required accept=".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.svg"></label>
+        <label class="small"><input type="checkbox" name="als_datei" value="1"> Bild als Datei ablegen (Logo, Grafik) statt als Foto</label>
+        <button class="btn small" type="submit">Hochladen</button>
+      </form>
+      <p class="small muted">Mehrere Dateien, ganze Ordner und große Dateien brauchen JavaScript.</p>
+    </div>
 
 <?php if ($folderRow !== null): ?>
 <?php if ($linkedGallery !== null): ?>

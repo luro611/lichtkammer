@@ -141,7 +141,7 @@ final class Restore
         $db = Database::open($live, $this->config->sqliteWal()); // migriert bei älterem Schema (mit Kopie vor der Migration)
         $db->tx(static function () use ($db): void {
             // Sitzungen, vertraute Geräte, offene Einladungen und Zwischenstände gehören nicht in einen neuen Server (Prüfung 21, M6).
-            foreach (['sessions', 'trusted_devices', 'pending_enrollments', 'login_attempts', 'login_failures'] as $t) {
+            foreach (['sessions', 'trusted_devices', 'pending_enrollments', 'login_attempts', 'login_failures', 'uploads'] as $t) {
                 $db->run("DELETE FROM $t");
             }
             $db->run('DELETE FROM invites WHERE used_at IS NULL');
@@ -180,9 +180,50 @@ final class Restore
                 throw new RestoreException('LK_APP_KEY passt nicht zu dieser Sicherung (die zweiten Faktoren lassen sich nicht entschlüsseln). Bitte den Schlüssel einsetzen, mit dem die Sicherung entstand (Passwort-Manager), und es noch einmal versuchen. Es wurde nichts verändert.');
             }
         }
+        $this->checkPaths($pdo, $has);
         $photos = (int) $pdo->query('SELECT COUNT(*) FROM photos')->fetchColumn();
         $pdo = null;
         return ['users' => $users, 'photos' => $photos, 'schema' => $schema];
+    }
+
+    /**
+     * Pfadspalten der fremden Datenbank gegen die Muster prüfen, die die App selbst schreibt (Bericht 35, H3):
+     * eine veränderte Datenbank darf nie auf Dateien außerhalb der eigenen Ordner zeigen.
+     *
+     * @param \Closure(string):bool $has gibt es die Tabelle (ältere Schemata)
+     * @throws RestoreException
+     */
+    private function checkPaths(\PDO $pdo, \Closure $has): void
+    {
+        $bad = static fn (): RestoreException => new RestoreException('Die Datenbank der Sicherung enthält unerwartete Dateipfade. Sie wird nicht eingespielt. Es wurde nichts verändert.');
+        $rules = [
+            ['photos', 'original_path', self::ORIG_REL . 'D'],
+            ['photo_variants', 'path', '~^[0-9a-f]{2}/[0-9a-f]{24}-[0-9]{1,5}\.(jpg|webp|avif)$~D'],
+            ['files', 'path', '~^[0-9a-f]{2}/[0-9a-f]{24}\.(pdf|svg|png|jpg|webp)$~D'],
+        ];
+        foreach ($rules as [$table, $col, $pattern]) {
+            if (!$has($table)) {
+                continue;
+            }
+            foreach ($pdo->query("SELECT $col AS p FROM $table") as $row) {
+                if (preg_match($pattern, (string) $row['p']) !== 1) {
+                    throw $bad();
+                }
+            }
+        }
+        if (!$has('files')) {
+            return;
+        }
+        foreach ($pdo->query('SELECT public_name, legacy_public_path FROM files') as $row) {
+            $name = (string) $row['public_name'];
+            $legacy = (string) $row['legacy_public_path'];
+            $ok = $legacy === ''
+                ? $name === '' || preg_match('~^[0-9a-f]{8}-[a-z0-9-]*\.(pdf|svg|png|jpg|webp)$~D', $name) === 1
+                : preg_match('~^dokumente/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.pdf$~D', $legacy) === 1 && ($name === '' || 'dokumente/' . $name === $legacy);
+            if (!$ok) {
+                throw $bad();
+            }
+        }
     }
 
     /** Private Dateien (files/) ohne Überschreiben nach <Datenordner>/files kopieren. */

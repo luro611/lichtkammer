@@ -165,6 +165,40 @@ final class Uploads
         }
     }
 
+    /**
+     * Einzel-Upload ohne Skript: eine ganze Datei durch denselben Weg wie der Upload in Stücken
+     * (start → chunk → finish), also mit denselben Grenzen und Prüfungen. Kein Fortsetzen.
+     *
+     * @return array{duplicate:bool,photo_id:int,file_id:int,in_trash:bool,name:string,intent:string,kind:string,notes:list<string>,folder:string}
+     * @throws MediaException
+     */
+    public function single(int $userId, string $file, string $name, int $folderId, string $intent): array
+    {
+        $size = is_file($file) ? (int) filesize($file) : 0;
+        $id = $this->start($userId, $name, $size, null, $folderId, $intent)['id'];
+        try {
+            $fh = @fopen($file, 'rb');
+            if ($fh === false) {
+                throw new MediaException('Die Datei konnte nicht gelesen werden.');
+            }
+            try {
+                for ($offset = 0; $offset < $size; $offset += strlen($bytes)) {
+                    $bytes = (string) fread($fh, self::MAX_CHUNK);
+                    if ($bytes === '') {
+                        throw new MediaException('Die Datei konnte nicht gelesen werden.');
+                    }
+                    $this->chunk($userId, $id, $offset, $bytes);
+                }
+            } finally {
+                fclose($fh);
+            }
+            return $this->finish($userId, $id);
+        } finally { // finish räumt selbst auf; hier für den Abbruch davor
+            @unlink($this->dir() . '/' . $id . '.part');
+            $this->db->run('DELETE FROM uploads WHERE id = ?', [$id]);
+        }
+    }
+
     /** @return array<string,mixed> @throws MediaException */
     private function find(string $id, int $userId): array
     {

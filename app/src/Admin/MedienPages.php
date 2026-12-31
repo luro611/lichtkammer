@@ -20,6 +20,10 @@ trait MedienPages
 {
     private const MEDIEN_FLASH = [
         'ordner' => 'Ordner angelegt.',
+        'hochgeladen' => 'Hochgeladen.',
+        'hochgeladen_bereinigt' => 'Hochgeladen. Die SVG-Grafik wurde dabei bereinigt.',
+        'dublette' => 'Diese Datei gibt es schon, sie wurde nicht ein zweites Mal gespeichert. Sie bleibt an ihrem bisherigen Ort.',
+        'dublette_papierkorb' => 'Diese Datei gibt es schon, sie liegt im Papierkorb. Dort kannst du sie zurückholen.',
         'umbenannt' => 'Umbenannt.',
         'verschoben' => '{n} Eintrag/Einträge verschoben.',
         'papierkorb' => '{n} Eintrag/Einträge in den Papierkorb gelegt. Dort sind sie 30 Tage wiederherstellbar.',
@@ -254,6 +258,44 @@ trait MedienPages
     }
 
     // --- Ordner und Einträge ---
+
+    /** Einzel-Upload ohne Skript (Entwurf 16): ein Formularfeld, sonst alles wie beim Upload in Stücken. */
+    public function medienUpload(Request $req, array $p, ?array $sess): Response
+    {
+        $folder = $this->folderParam($req);
+        $f = $req->uploadedFile('datei');
+        if ($f === null || $f['error'] === UPLOAD_ERR_NO_FILE) {
+            return $this->medienError($req, $sess, 'Bitte zuerst eine Datei auswählen.');
+        }
+        if ($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE) {
+            return $this->medienError($req, $sess, 'Die Datei ist zu groß für den Weg ohne JavaScript (dieser Server: höchstens ' . (string) ini_get('upload_max_filesize') . ').');
+        }
+        if ($f['error'] !== UPLOAD_ERR_OK || $f['tmp'] === '') {
+            return $this->medienError($req, $sess, 'Das Hochladen ist nicht vollständig angekommen. Bitte noch einmal versuchen.');
+        }
+        $name = $req->uploadedName('datei');
+        // Wie im Skript: PDF und SVG sind immer Dateien, Bilder nur auf Wunsch. Die Endung wählt nur den Weg, geprüft wird der Inhalt.
+        $asFile = $req->input('als_datei') === '1' || preg_match('/\.(pdf|svg)$/i', $name) === 1;
+        try {
+            $r = $this->s->uploads->single((int) $sess['user_id'], $f['tmp'], $name, $folder, $asFile ? 'file' : 'photo');
+        } catch (MediaException $e) {
+            return $this->medienError($req, $sess, $e->getMessage());
+        }
+        if ($r['duplicate']) {
+            return $this->medienBack($folder, $r['in_trash'] ? 'dublette_papierkorb' : 'dublette');
+        }
+        if ($r['intent'] === 'file') {
+            $this->auditLog('file_uploaded', $sess, 'file=' . $r['file_id'], $req);
+        } else {
+            $this->auditLog('photo_uploaded', $sess, 'photo=' . $r['photo_id'], $req);
+            try {
+                $this->s->library->process($r['photo_id']); // Vorschaubilder; scheitert es, steht es beim Foto
+            } catch (MediaException) {
+                // Foto inzwischen gelöscht
+            }
+        }
+        return $this->medienBack($folder, $r['kind'] === 'svg' && $r['notes'] !== [] ? 'hochgeladen_bereinigt' : 'hochgeladen');
+    }
 
     public function medienFolderCreate(Request $req, array $p, ?array $sess): Response
     {

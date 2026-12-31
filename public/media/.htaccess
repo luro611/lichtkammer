@@ -4,6 +4,10 @@ RemoveType .php
 <FilesMatch "\.(php|phtml|phar)$">
   Require all denied
 </FilesMatch>
+# Nie als Seite ausliefern, falls etwas per FTP hierher gerät (Bericht 35, H8). Die App legt hier nur Bilder, PDF und SVG ab.
+<FilesMatch "(?i)\.(html?|xhtml|xht|shtml|mhtml?|xml|xsl|js|mjs)$">
+  Require all denied
+</FilesMatch>
 # Dateinamen enthalten eine Zufallskennung und die Breite und ändern sich nie: dauerhaft zwischenspeichern.
 <IfModule mod_headers.c>
 Header set Cache-Control "public, max-age=31536000, immutable"

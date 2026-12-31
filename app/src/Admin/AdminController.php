@@ -83,6 +83,7 @@ final class AdminController
         $r('GET', '/admin/medien', 'medien');
         $r('GET', '/admin/medien/detail', 'medienDetail');
         $r('POST', '/admin/medien/ordner', 'medienFolderCreate');
+        $r('POST', '/admin/medien/hochladen', 'medienUpload');
         $r('POST', '/admin/medien/umbenennen', 'medienRename');
         $r('POST', '/admin/medien/verschieben', 'medienMove');
         $r('POST', '/admin/medien/loeschen', 'medienTrash');
@@ -189,6 +190,11 @@ final class AdminController
                 if ($role === 'admin' && $sess['role'] !== 'admin') {
                     return $this->page('admin/message', ['title' => 'Kein Zugriff', 'heading' => 'Kein Zugriff', 'text' => 'Dafür fehlt dir die Berechtigung.'], 403, $sess);
                 }
+                // Größer als post_max_size: PHP verwirft alle Felder samt CSRF-Token. Dann den wahren Grund nennen.
+                if ($req->method() === 'POST' && $req->contentType() === 'multipart/form-data' && $req->input('_csrf') === ''
+                    && ($max = self::iniBytes((string) ini_get('post_max_size'))) > 0 && $req->contentLength() > $max) {
+                    return $this->page('admin/message', ['title' => 'Datei zu groß', 'heading' => 'Datei zu groß', 'text' => 'Dieser Server nimmt auf diesem Weg höchstens ' . SystemCheck::human($max) . ' an. Mit JavaScript wird in Stücken hochgeladen, dann gilt diese Grenze nicht.'], 413, $sess);
+                }
                 if ($req->method() === 'POST' && !hash_equals((string) $sess['csrf_token'], $req->input('_csrf') ?: $req->header('X-CSRF-Token'))) {
                     return $this->page('admin/message', ['title' => 'Abgelehnt', 'heading' => 'Anfrage abgelehnt', 'text' => 'Die Seite war zu lange offen oder die Anfrage kam nicht von dieser Seite. Bitte neu laden und noch einmal versuchen.'], 403, $sess);
                 }
@@ -226,12 +232,28 @@ final class AdminController
         return max(1, (int) ($this->s->db->value("SELECT v FROM meta WHERE k = 'site_dirty_n'") ?? 1));
     }
 
+    /** Zählt jedes Speichern mit Änderung; wird nie zurückgesetzt (Vergleich vor und nach einem Bau). */
+    private function saveSeq(): int
+    {
+        return (int) ($this->s->db->value("SELECT v FROM meta WHERE k = 'save_seq'") ?? 0);
+    }
+
     /** $n = genaue Zahl (aus dem Probelauf); ohne Angabe zählt jeder Aufruf mit $dirty eine Änderung dazu. */
     private function setSiteDirty(bool $dirty, ?int $n = null): void
     {
+        if ($dirty) {
+            $this->s->db->run("INSERT INTO meta(k, v) VALUES('save_seq', '1') ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + 1");
+        }
         $n = $dirty ? ($n ?? ($this->siteDirty() ? $this->dirtyCount() + 1 : 1)) : 0;
         $this->s->db->run("INSERT INTO meta(k, v) VALUES('site_dirty', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", [$dirty ? '1' : '0']);
         $this->s->db->run("INSERT INTO meta(k, v) VALUES('site_dirty_n', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", [(string) $n]);
+    }
+
+    /** „64M“, „1G“, „512K“ oder Zahl als Byte. */
+    private static function iniBytes(string $v): int
+    {
+        $n = (int) $v;
+        return match (strtoupper(substr(trim($v), -1))) { 'G' => $n << 30, 'M' => $n << 20, 'K' => $n << 10, default => $n };
     }
 
     private function transportOk(Request $req): bool

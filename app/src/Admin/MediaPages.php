@@ -89,12 +89,15 @@ trait MediaPages
         // Merker vor dem Bau setzen: bricht PHP mitten im Bau ab (max_execution_time), bleibt das Hinweisband sichtbar.
         $this->setSiteDirty(true);
         $this->dirtyHandled = true;
+        $seq = $this->saveSeq();
         $res = $this->s->builder->publish((int) ($sess['user_id'] ?? 0));
         if (!$res['ok']) {
             return Response::redirect($path . (str_contains($path, '?') ? '&' : '?') . 'm=savedfail&r=' . rawurlencode($res['code']));
         }
         $this->auditLog('site_published', $sess, 'release=' . $res['id'], $req);
-        $this->setSiteDirty(false); // alles Gespeicherte ist jetzt online
+        if ($this->saveSeq() === $seq) { // wurde während des Baus gespeichert, bleibt das Hinweisband stehen (Bericht 35, H10)
+            $this->setSiteDirty(false); // alles Gespeicherte ist jetzt online
+        }
         return $this->done($path, $publishedCode);
     }
 

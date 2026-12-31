@@ -8,6 +8,7 @@
        <input id="files" class="visually-hidden" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"></p>
     <p class="muted mono">JPEG, PNG, WebP, HEIC · höchstens <?= (int) $maxMb ?> MB je Datei · Verarbeitung mit <?= $e($engine) ?> (<?= $e(implode(', ', $formats)) ?>)</p>
   </div>
+  <noscript><p class="small muted">Ohne JavaScript lässt sich eine einzelne Datei unter <a href="/admin/medien">Medien</a> hochladen.</p></noscript>
   <ul id="queue" class="queue" aria-live="polite"></ul>
   <script src="<?= $e($asset('/assets/js/upload.js')) ?>" defer></script>
 <?php endif; ?>

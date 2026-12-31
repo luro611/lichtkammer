@@ -25,7 +25,7 @@ final class Request
 
     /**
      * Eine hochgeladene Datei (Formularfeld): temporärer Pfad und Größe, oder null, wenn keine (gültige) Datei kam.
-     * Es zählt nur, was PHP selbst angenommen hat (is_uploaded_file); der Dateiname des Absenders wird nie benutzt.
+     * Es zählt nur, was PHP selbst angenommen hat (is_uploaded_file); der Dateiname des Absenders wird nie als Pfad benutzt.
      *
      * @return array{tmp:string,size:int,error:int}|null
      */
@@ -42,6 +42,13 @@ final class Request
             return null;
         }
         return ['tmp' => $f['tmp_name'], 'size' => $f['size'], 'error' => 0];
+    }
+
+    /** Vom Absender gemeldeter Dateiname: nur als Anzeigename, nie als Pfad. */
+    public function uploadedName(string $key): string
+    {
+        $v = $this->files[$key]['name'] ?? '';
+        return is_string($v) ? $v : '';
     }
 
     public function method(): string
@@ -85,6 +92,13 @@ final class Request
             return [];
         }
         return array_slice(array_values(array_filter($v, 'is_string')), 0, 500);
+    }
+
+    /** Angekündigte Länge des Anfragekörpers in Byte (0, wenn unbekannt). */
+    public function contentLength(): int
+    {
+        $v = $this->server['CONTENT_LENGTH'] ?? '';
+        return is_string($v) && ctype_digit($v) ? (int) $v : 0;
     }
 
     /** Kopfzeile, z. B. header('X-CSRF-Token'). */
