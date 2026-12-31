@@ -22,7 +22,7 @@ Die Nummer 57 war durch den Passkey-Entwurf belegt, daher 58.
 
 ## Tests
 
-2 326 Prüfungen, 0 Fehler (Docker-Image `lichtkammer-test`, `/tmp` als tmpfs, weil der Lauf bei ausgelasteter Platte sonst kaum vorankam).
+2 325 Prüfungen, 0 Fehler (Docker-Image `lichtkammer-test`, `/tmp` als tmpfs, weil der Lauf bei ausgelasteter Platte sonst kaum vorankam).
 
 ### Nach roten Läufen geändert (für Opus und Fable zum Gegenlesen)
 
