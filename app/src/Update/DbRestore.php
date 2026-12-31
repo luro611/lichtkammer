@@ -6,13 +6,18 @@ namespace Lichtkammer\Update;
 /**
  * Datenbank-Sicherung eines Updates zurückspielen (Entwurf 15, 10.10 D2, F4). Nur aus dem Rückweg des laufenden Update-Vorgangs,
  * nur die Sicherung genau dieses Vorgangs (update/db-vor-<Kennung>.sqlite), nie automatisch. Die ersetzte Datenbank bleibt als
- * `lichtkammer.sqlite.vor-ruecksicherung-<Zeit>` liegen, alle Sitzungen und Sicherungs-Schlüssel werden verworfen.
+ * `lichtkammer.sqlite.vor-ruecksicherung-<Zeit>` liegen. Sitzungen, vertraute Geräte und Sicherungs-Schlüssel werden verworfen,
+ * und zwar schon in der Kopie, bevor sie an die Stelle der laufenden Datenbank tritt (Prüfung 61): Gelingt das nicht, wird
+ * nichts ersetzt. So gilt nach dem Rückweg nie ein Zugang weiter, der nach dem Update beendet oder widerrufen wurde.
  *
  * Absichtlich nur mit PDO, nie mit der Klasse Database: Die würde die zurückgespielte (ältere) Datenbank mit dem Code, der
  * gerade noch im Speicher ist, sofort wieder vorwärts migrieren.
  */
 final class DbRestore
 {
+    /** Zugänge, die außerhalb der Datenbank weiterleben (Cookie, Schlüssel auf dem Homeserver). Fehlt eine Tabelle (älteres Schema), ist das in Ordnung. */
+    public const ACCESS_TABLES = ['sessions', 'trusted_devices', 'backup_tokens'];
+
     /**
      * Alles, was vor dem Ersetzen stimmen muss (Sicherung da, in sich heil, Platz). Die Oberfläche ruft es VOR dem Zurückstellen
      * des Codes auf: Scheitert das Rückspielen erst danach, läuft alter Code auf einer neueren Datenbank.
@@ -61,6 +66,14 @@ final class DbRestore
                 throw new UpdateFailed('db_rueckspielen', 'kopie');
             }
             @chmod($tmp, 0600);
+            try { // vor dem Tausch und geschlossen scheitern: sonst lebte ein widerrufener Schlüssel still wieder auf (Entwurf 41, P5)
+                self::dropAccess($tmp);
+            } catch (\Throwable) {
+                foreach (['', '-journal', '-wal', '-shm'] as $ext) {
+                    @unlink($tmp . $ext);
+                }
+                throw new UpdateFailed('db_rueckspielen', 'zugaenge');
+            }
             // die laufende Datenbank samt Journal-Dateien zusammen beiseite legen, dann die Sicherung an ihre Stelle
             $moved = [];
             foreach (['', '-wal', '-shm', '-journal'] as $ext) {
@@ -85,33 +98,38 @@ final class DbRestore
         } finally {
             umask($old);
         }
-        // Sitzungen verwerfen (alle melden sich neu an); fehlt die Tabelle oder gelingt es nicht, bleibt das Ergebnis trotzdem gültig
-        $sessions = true;
-        try {
-            $pdo = new \PDO('sqlite:' . $live, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
-            $pdo->exec('PRAGMA busy_timeout = 5000');
-            $pdo->exec('DELETE FROM sessions');
-            $pdo = null;
-        } catch (\Throwable) {
-            $sessions = false;
-        }
-        // Sicherungs-Schlüssel ebenfalls verwerfen: ein nach dem Update widerrufener wäre sonst wieder gültig (Entwurf 41, P5)
-        $tokens = true;
-        try {
-            $pdo = new \PDO('sqlite:' . $live, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
-            $pdo->exec('PRAGMA busy_timeout = 5000');
-            if ($pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'backup_tokens'")->fetchColumn() !== false) {
-                $pdo->exec('DELETE FROM backup_tokens');
-            }
-            $pdo = null;
-        } catch (\Throwable) {
-            $tokens = false;
-        }
-        $line = json_encode(['t' => $now, 'e' => 'update_db_restored', 'sessions_ended' => $sessions, 'backup_tokens_removed' => $tokens]) . "\n";
+        $line = json_encode(['t' => $now, 'e' => 'update_db_restored', 'sessions_ended' => true, 'backup_tokens_removed' => true]) . "\n";
         $log = $dataDir . '/update/log.jsonl';
         if (is_dir(dirname($log))) {
             @file_put_contents($log, $line, FILE_APPEND | LOCK_EX);
         }
         return $live . $suffix;
+    }
+
+    /**
+     * Alle Zugänge aus der Datei entfernen und nachzählen. Journal-Modus DELETE, damit nach dem Schließen alles in der einen
+     * Datei steht, die gleich umbenannt wird (bei WAL läge es sonst in einer Nebendatei). Die App stellt ihren Modus beim Öffnen wieder ein.
+     *
+     * @throws \Throwable wenn etwas davon nicht gelingt
+     */
+    private static function dropAccess(string $file): void
+    {
+        $pdo = new \PDO('sqlite:' . $file, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+        $pdo->exec('PRAGMA busy_timeout = 5000');
+        if (strtolower((string) $pdo->query('PRAGMA journal_mode = DELETE')->fetchColumn()) !== 'delete') {
+            throw new \RuntimeException('journal');
+        }
+        $has = static fn (string $t): bool => $pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '$t'")->fetchColumn() !== false;
+        foreach (self::ACCESS_TABLES as $t) {
+            if ($has($t)) {
+                $pdo->exec("DELETE FROM $t");
+            }
+        }
+        foreach (self::ACCESS_TABLES as $t) {
+            if ($has($t) && (int) $pdo->query("SELECT COUNT(*) FROM $t")->fetchColumn() !== 0) {
+                throw new \RuntimeException('rest');
+            }
+        }
+        $pdo = null;
     }
 }

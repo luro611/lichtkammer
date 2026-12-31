@@ -22,7 +22,8 @@ fehler() { printf 'FEHLER: %s\n' "$1" >&2; exit 1; }
 meldung() { printf '%s\n' "$1"; }
 hilfe() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
 
-ORIG_RE='^[0-9a-f]{2}/[0-9a-f]{24}\.[a-z0-9]{2,5}$'
+# Eine Zeile der Liste: Nummer, SHA-256, Größe, Pfad (Tabulator-getrennt), Pfad wie Restore::ORIG_REL
+LISTE_RE=$'^[1-9][0-9]{0,8}\t[0-9a-f]{64}\t(0|[1-9][0-9]{0,11})\t[0-9a-f]{2}/[0-9a-f]{24}\\.[a-z0-9]{2,5}$'
 PAKET_RE='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}$'
 
 summe() { sha256sum < "$1" | cut -d' ' -f1; }
@@ -186,12 +187,14 @@ holen ping "$arbeit/ping" 4096 || fehler "ping: 404 (kein gültiger Schlüssel a
 
 liste_holen() {
   holen liste "$arbeit/liste" $((64 * 1048576)) || fehler "Liste: 404"
-  # jede Zeile gegen feste Muster; eine falsche bricht ab (der Pfad wird sonst nie benutzt)
-  awk -F'\t' '
-    NF != 4 || $1 !~ /^[1-9][0-9]*$/ || length($1) > 9 || $2 !~ /^[0-9a-f]+$/ || length($2) != 64 || $3 !~ /^(0|[1-9][0-9]*)$/ || length($3) > 12 { exit 1 }
-    { n = split($4, p, /[\/.]/)
-      if (n != 3 || length(p[1]) != 2 || p[1] !~ /^[0-9a-f]+$/ || length(p[2]) != 24 || p[2] !~ /^[0-9a-f]+$/ || length(p[3]) < 2 || length(p[3]) > 5 || p[3] !~ /^[a-z0-9]+$/ || $4 != p[1] "/" p[2] "." p[3]) exit 1 }
-  ' "$arbeit/liste" || fehler "die Liste des Servers enthält eine unerlaubte Zeile; nichts davon wird benutzt"
+  # Jede Zeile gegen ein festes Muster; eine falsche bricht ab (der Pfad wird sonst nie benutzt). Geprüft wird mit demselben
+  # „read“ der bash, das die Zeilen später auch benutzt, und vorher auf fremde Bytes: Eine Zeile mit NUL-Byte lesen awk und bash
+  # verschieden; das awk von macOS und BSD ließ so einen Pfad mit „..“ durch (Prüfung 61).
+  local zeile
+  [ "$(tr -d '0-9a-z\t\n/.' < "$arbeit/liste" | wc -c | tr -d ' ')" = 0 ] || fehler "die Liste des Servers enthält unerlaubte Zeichen; nichts davon wird benutzt"
+  while IFS= read -r zeile || [ -n "$zeile" ]; do
+    [[ $zeile =~ $LISTE_RE ]] || fehler "die Liste des Servers enthält eine unerlaubte Zeile; nichts davon wird benutzt"
+  done < "$arbeit/liste"
   # Originale, die der Server selbst nicht mehr als Datei hat; sie fehlen in Liste und Paket
   serverfehlt=$(kopfwert x-lichtkammer-fehlend)
   [[ $serverfehlt =~ ^[0-9]{1,9}$ ]] || serverfehlt=0
@@ -254,6 +257,10 @@ for name in MANIFEST.json originals.sha256 lichtkammer.sqlite; do
 done
 mkdir "$arbeit/paket" || fehler "Arbeitsordner"
 tar -xf "$arbeit/paket.tar" -C "$arbeit/paket" --no-same-owner --no-same-permissions || fehler "Auspacken fehlgeschlagen"
+# Nach dem Auspacken noch einmal: nur gewöhnliche Dateien und Ordner, und keine Datei größer als das Archiv selbst. Ein dünn
+# besetzter Eintrag (sparse) nennt sonst Terabytes, die beim späteren Kopieren oder Einspielen wirklich geschrieben würden (Prüfung 61).
+[ -z "$(find "$arbeit/paket" ! -type f ! -type d | head -n 1)" ] || fehler "Paket enthält etwas anderes als gewöhnliche Dateien"
+[ -z "$(find "$arbeit/paket" -type f -size +"$(groesse "$arbeit/paket.tar")"c | head -n 1)" ] || fehler "Paket enthält eine Datei, die größer ist als das Paket selbst"
 liste_paket_pruefen "$arbeit/paket/originals.sha256" || fehler "originals.sha256 im Paket ist fehlerhaft"
 stempel=$(date -u +%Y-%m-%dT%H%M%S)
 [ ! -e "$LK_ZIEL/pakete/$stempel" ] || fehler "Paketordner $stempel gibt es schon"

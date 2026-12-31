@@ -77,7 +77,7 @@ $mb = static fn (int $b): string => SystemCheck::human($b);
 <?php if ($canDb): ?>
     <div class="notice<?= $needDb ? ' error' : '' ?>" role="note"><strong>Die Datenbank wurde durch dieses Update verändert.</strong>
       <?= $needDb ? 'Der alte Programmcode läuft mit der neueren Datenbank nicht. Der Rückweg geht deshalb nur zusammen mit der Datenbank-Sicherung von vor dem Update.' : 'Der alte Programmcode läuft mit ihr; die Datenbank kann bleiben, wie sie ist.' ?>
-      <strong>Wird die Datenbank-Sicherung zurückgespielt, gehen alle Eingaben seit dem Update verloren</strong> (neue Fotos, Änderungen an Seiten und Galerien, neue Konten), alle werden abgemeldet und die Schlüssel für den Homeserver gelöscht (bitte neu erzeugen). Das geschieht nie von selbst. Bitte nur zurückspielen, wenn gerade sonst niemand im Admin arbeitet. Die Datenbank-Sicherung ist so alt wie der Beginn des Updates.</div>
+      <strong>Wird die Datenbank-Sicherung zurückgespielt, gehen alle Eingaben seit dem Update verloren</strong> (neue Fotos, Änderungen an Seiten und Galerien, neue Konten, aber auch Sperren, geänderte Rollen und Passwörter), alle werden abgemeldet, kein Gerät gilt mehr als vertraut und die Schlüssel für den Homeserver werden gelöscht (bitte neu erzeugen). Das geschieht nie von selbst. Bitte nur zurückspielen, wenn gerade sonst niemand im Admin arbeitet. Die Datenbank-Sicherung ist so alt wie der Beginn des Updates.</div>
 <?php if (!$needDb): ?>
     <label class="field check"><input type="radio" name="modus" value="code" checked> <span>Nur den Programmcode zurückstellen (empfohlen)</span></label>
 <?php endif; ?>

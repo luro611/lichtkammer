@@ -105,6 +105,8 @@ Cron statt systemd, `/etc/cron.d/lichtkammer-abholen`:
 
 Behalten werden das neueste Paket der letzten 30 Tage mit Lauf und das erste der letzten 12 Monate. Originale werden nie gelöscht, auch wenn ein Foto auf dem Server gelöscht wurde.
 
+Weil nie gelöscht wird, wächst `originale/` nur. Das Skript prüft alles, was der Server schickt, bevor es etwas ablegt; die Menge kann es aber nicht begrenzen: Ein übernommener Webserver könnte erfundene Originale liefern, bis der Datenträger voll ist. Darum gehört der Zielordner auf ein eigenes Dateisystem (oder ein eigenes Volume im LXC), nicht auf die Systemplatte.
+
 ## 6. Prüfen (wöchentlich)
 
 ```bash

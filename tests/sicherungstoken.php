@@ -331,8 +331,50 @@ $chk = null;
 
 @mkdir($s . '/r', 0700, true);
 $db->pdo->exec('VACUUM INTO ' . $db->pdo->quote($s . '/r/vorher.sqlite'));
+// Prüfung 61 (D3, H-a): Sitzungen, vertraute Geräte und Schlüssel verschwinden schon aus der Kopie, vor dem Tausch
+$pre = new \PDO('sqlite:' . $s . '/r/vorher.sqlite', null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+$uid = (int) $pre->query('SELECT id FROM users LIMIT 1')->fetchColumn();
+$pre->exec("INSERT INTO trusted_devices(id_hash, user_id, created_at, expires_at) VALUES('geraet', $uid, 1, 9999999999)");
+$pre->exec("INSERT INTO sessions(id_hash, user_id, stage, csrf_token, created_at, last_seen_at) VALUES('sitzung', $uid, 'full', 'c', 1, 1)");
+$pre->exec("INSERT INTO backup_tokens(name, token_id, secret_hash, once_hash, created_at, created_by, expires_at) VALUES('alt', 'aaaaaaaa', 'h', 'o-alt', 1, $uid, 9999999999)");
+$pre = null;
+$rest = static function (string $file): array {
+    $p = new \PDO('sqlite:' . $file);
+    $n = [];
+    foreach (DbRestore::ACCESS_TABLES as $t) {
+        $n[$t] = (int) $p->query("SELECT COUNT(*) FROM $t")->fetchColumn();
+    }
+    return $n;
+};
+check('Token: Aufbau, die Sicherung von vor dem Update enthält Sitzung, vertrautes Gerät und Schlüssel', min($rest($s . '/r/vorher.sqlite')) >= 1);
 copy($s . '/r/vorher.sqlite', $s . '/r/lichtkammer.sqlite');
 DbRestore::restore($s . '/r', $s . '/r/vorher.sqlite', $A['clock']->now());
-$chk = new \PDO('sqlite:' . $s . '/r/lichtkammer.sqlite');
-check('Token: der Update-Rückweg verwirft die Schlüssel', (int) $chk->query('SELECT COUNT(*) FROM backup_tokens')->fetchColumn() === 0);
-$chk = null;
+check('Token: der Update-Rückweg verwirft Schlüssel, Sitzungen und vertraute Geräte', $rest($s . '/r/lichtkammer.sqlite') === ['sessions' => 0, 'trusted_devices' => 0, 'backup_tokens' => 0]);
+check('Token: Rückweg lässt keine Arbeitsdatei liegen, die Sicherung selbst bleibt unverändert', glob($s . '/r/lichtkammer.sqlite.neu-*') === [] && min($rest($s . '/r/vorher.sqlite')) >= 1);
+
+// dasselbe mit einer Sicherung im WAL-Modus: nichts darf in einer Nebendatei hängen bleiben
+@mkdir($s . '/w', 0700, true);
+copy($s . '/r/vorher.sqlite', $s . '/w/vorher.sqlite');
+$wal = new \PDO('sqlite:' . $s . '/w/vorher.sqlite');
+$walMode = strtolower((string) $wal->query('PRAGMA journal_mode = WAL')->fetchColumn());
+$wal = null;
+copy($s . '/w/vorher.sqlite', $s . '/w/lichtkammer.sqlite');
+DbRestore::restore($s . '/w', $s . '/w/vorher.sqlite', $A['clock']->now());
+check('Token: Rückweg aus einer Sicherung im WAL-Modus verwirft die Zugänge ebenso', $walMode === 'wal' && array_sum($rest($s . '/w/lichtkammer.sqlite')) === 0 && glob($s . '/w/lichtkammer.sqlite.neu-*') === []);
+
+// lassen sich die Zugänge nicht entfernen, wird nichts ersetzt (geschlossen scheitern)
+@mkdir($s . '/z', 0700, true);
+copy($s . '/r/vorher.sqlite', $s . '/z/vorher.sqlite');
+$trg = new \PDO('sqlite:' . $s . '/z/vorher.sqlite');
+$trg->exec("CREATE TRIGGER nicht_loeschen BEFORE DELETE ON backup_tokens BEGIN SELECT RAISE(ABORT, 'nein'); END");
+$trg = null;
+file_put_contents($s . '/z/lichtkammer.sqlite', (string) file_get_contents($s . '/data/lichtkammer.sqlite'));
+$liveBefore = hash_file('sha256', $s . '/z/lichtkammer.sqlite');
+$reason = '';
+try {
+    DbRestore::restore($s . '/z', $s . '/z/vorher.sqlite', $A['clock']->now());
+} catch (\Lichtkammer\Update\UpdateFailed $e) {
+    $reason = $e->reason . '/' . $e->detail;
+}
+check('Token: Rückweg scheitert geschlossen, wenn sich die Zugänge nicht entfernen lassen', $reason === 'db_rueckspielen/zugaenge' && hash_file('sha256', $s . '/z/lichtkammer.sqlite') === $liveBefore
+    && glob($s . '/z/lichtkammer.sqlite.neu-*') === [] && glob($s . '/z/lichtkammer.sqlite.vor-*') === []);

@@ -354,7 +354,7 @@ trait UpdatePages
         if ($withDb) {
             try {
                 DbRestore::restore($dataDir, (string) $bk, $now);
-                $dbNote = '<p>Die Datenbank wurde auf den Stand vor dem Update zurückgesetzt. Alle Eingaben seit dem Update sind weg; die ersetzte Datenbank liegt zur Sicherheit im Datenordner (Name beginnt mit <code>lichtkammer.sqlite.vor-ruecksicherung-</code>). Alle Sitzungen wurden beendet: Sie melden sich bitte neu an. Schlüssel für den Homeserver bitte neu erzeugen (Verwaltung → Sicherung).</p>';
+                $dbNote = '<p>Die Datenbank wurde auf den Stand vor dem Update zurückgesetzt. Alle Eingaben seit dem Update sind weg; die ersetzte Datenbank liegt zur Sicherheit im Datenordner (Name beginnt mit <code>lichtkammer.sqlite.vor-ruecksicherung-</code>). Alle Sitzungen wurden beendet und kein Gerät gilt mehr als vertraut: Sie melden sich bitte neu an. Schlüssel für den Homeserver bitte neu erzeugen (Verwaltung → Sicherung). Auch Sperren, Rollen und Passwörter stehen wieder so wie vor dem Update.</p>';
             } catch (UpdateFailed $e) {
                 $dbNote = '<p><strong>Die Datenbank konnte nicht zurückgespielt werden</strong> (' . htmlspecialchars(UpdateService::text($e->reason, $e->detail), ENT_QUOTES) . '). Der Programmcode ist trotzdem zurückgestellt. Die Sicherung liegt unverändert im Datenordner unter <code>update/db-vor-' . htmlspecialchars($id, ENT_QUOTES) . '.sqlite</code>.</p>';
             }

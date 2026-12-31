@@ -186,7 +186,13 @@ versuch "fehlende Datenbank" 'tar -cf $f/paket MANIFEST.json originals.sha256' '
 h=$(printf 'a%.0s' $(seq 1 64))
 versuch "Liste mit Pfad nach außen" "printf '1\t$h\t4\t../../ausbruch\n' > \$f/liste" 'unerlaubte Zeile'
 t "… unter originale/ entstand nichts" hol bash -c '[ -z "$(find /aus/boese/originale -mindepth 1)" ] && [ ! -e /aus/ausbruch ]'
-versuch "Liste als HTML-Seite" "echo '<html>Fehler</html>' > \$f/liste" 'unerlaubte Zeile'
+versuch "Liste als HTML-Seite" "echo '<html>Fehler</html>' > \$f/liste" 'unerlaubte Zeichen'
+# Prüfung 61: Zeile mit NUL-Byte (awk und bash lesen sie verschieden), Zeile mit zusätzlichem Feld, dünn besetzte Datei im Paket
+versuch "Liste mit NUL-Byte vor einem Pfad nach außen" "printf '1\t$h\t4\tab/0123456789abcdef01234567.jpg\\0/../../../../ausbruch\n' > \$f/liste" 'unerlaubte Zeichen'
+t "… unter originale/ entstand nichts" hol bash -c '[ -z "$(find /aus/boese/originale -mindepth 1)" ] && [ ! -e /aus/ausbruch ]'
+versuch "Liste mit fünftem Feld" "printf '1\t$h\t4\tab/0123456789abcdef01234567.jpg\tx\n' > \$f/liste" 'unerlaubte Zeile'
+versuch "dünn besetzte Datei im Paket (nennt 300 MB, belegt nichts)" 'truncate -s 300M files/a.pdf && tar -cSf $f/paket MANIFEST.json originals.sha256 lichtkammer.sqlite files/a.pdf' 'größer ist als das Paket'
+t "… nichts abgelegt" nichts
 
 echo "== Bereitstellen"
 paket=$(hol bash -c 'ls -d /aus/ziel/pakete/2* | tail -1')
