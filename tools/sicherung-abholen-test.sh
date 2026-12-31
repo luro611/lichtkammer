@@ -167,6 +167,8 @@ versuch "absoluter Pfad im Paket" 'echo a > x && tar -cf $f/paket -P --transform
 t "… nichts abgelegt" nichts
 versuch "fremder Eintrag originals/ im Paket" 'echo a > x && tar -cf $f/paket --transform "s,^x\$,originals/aa/y," MANIFEST.json originals.sha256 lichtkammer.sqlite x' 'unerlaubten Eintrag'
 t "… nichts abgelegt" nichts
+versuch "komprimiertes Paket (Archivbombe)" 'head -c 50000000 /dev/zero > files/a.pdf && tar -czf $f/paket MANIFEST.json originals.sha256 lichtkammer.sqlite files/a.pdf' 'kein unkomprimiertes Archiv'
+t "… nichts abgelegt" nichts
 versuch "fehlende Datenbank" 'tar -cf $f/paket MANIFEST.json originals.sha256' 'fehlt lichtkammer.sqlite'
 h=$(printf 'a%.0s' $(seq 1 64))
 versuch "Liste mit Pfad nach außen" "printf '1\t$h\t4\t../../ausbruch\n' > \$f/liste" 'unerlaubte Zeile'

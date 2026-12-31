@@ -221,7 +221,10 @@ for ($i = 0; $i < 11; $i++) { // ohne Byte 0: darf die Zähler nicht umgehen
 }
 check('Token: Abruf ohne Byte 0 zählt als Wiederabruf', (int) $db->value('SELECT refetch_count FROM backup_tokens') === 11 && $events('backup_originals') >= 2);
 $A['clock']->advance(4 * 86400);
-check('Token: Hinweis, wenn seit 3 Tagen nichts abgeholt wurde', str_contains(implode(' ', $tk->warnings()), 'seit 4 Tagen'));
+$api('ping', $token); // ein gelungener ping ist keine Sicherung
+check('Token: Hinweis, wenn seit 3 Tagen keine Sicherung ankam, auch bei täglichem ping', preg_match('/Seit ([4-9]|\d\d) Tagen ist keine Sicherung/', implode(' ', $tk->warnings())) === 1);
+$body($api('paket', $token));
+check('Token: vollständig abgeholtes Paket nimmt den Hinweis weg', !str_contains(implode(' ', $tk->warnings()), 'keine Sicherung mehr vollständig'));
 $A['clock']->advance(340 * 86400);
 check('Token: Hinweis 30 Tage vor dem Ablauf', str_contains(implode(' ', $tk->warnings()), 'läuft am'));
 check('Token: Name und Schlüssel stehen nie im Protokoll', !str_contains((string) json_encode($db->all('SELECT * FROM audit_log')), 'Geheimname') && !str_contains((string) json_encode($db->all('SELECT * FROM audit_log')), substr($token, 13)));

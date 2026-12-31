@@ -335,3 +335,8 @@ Stattdessen: Der Paketordner enthält **keine** Verknüpfung. Das Skript bekommt
 - **P1, Wiederabruf:** Gezählt wird nicht nur ab Byte 0, sondern auch bei jedem Wechsel auf ein anderes Foto (Spalte `last_orig_id`), sonst umgeht `bytes=1-` die Zähler.
 - **P1, Adresswechsel:** höchstens ein Eintrag je **Adresse** und Tag (statt je Tag), höchstens 10 je Schlüssel und Tag.
 - **P10, Hinweisband:** Gibt es keinen aktiven Schlüssel mehr, nennt das Band abgelaufene oder durch das Konto ungültige Schlüssel, bis sie widerrufen sind oder ein neuer da ist.
+
+**Zweite Runde (Bericht `60`):**
+
+- **P7, Paket:** Nur ein unkomprimiertes `tar`, das mit `MANIFEST.json` beginnt, wird angenommen; die Größengrenze gilt auch, wenn der Server keine Länge nennt.
+- **P10, Hinweisband „älter als 3 Tage“:** Gemessen wird an der letzten vollständig gesendeten Sicherung (`last_backup_at`), nicht an „Zuletzt benutzt“. Eine Sicherung über den Browser zählt mit.

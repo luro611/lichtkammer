@@ -187,9 +187,10 @@ final class Tokens
         $active = array_values(array_filter($this->all(), static fn (array $t): bool => $t['status'] === 'aktiv'));
         $w = [];
         if ($active !== []) {
-            $last = max(array_map(static fn (array $t): int => (int) ($t['last_used_at'] ?? $t['created_at']), $active));
+            // An der letzten vollständig gesendeten Sicherung messen, nicht an last_used_at: das setzt schon jeder ping (Prüfung 60)
+            $last = max((int) $this->db->value("SELECT v FROM meta WHERE k = 'last_backup_at'"), min(array_map(static fn (array $t): int => (int) $t['created_at'], $active)));
             if ($now - $last > 3 * 86400) {
-                $w[] = 'Der Homeserver hat seit ' . intdiv($now - $last, 86400) . ' Tagen nichts mehr mit einem Sicherungs-Schlüssel abgerufen.';
+                $w[] = 'Seit ' . intdiv($now - $last, 86400) . ' Tagen ist keine Sicherung mehr vollständig abgeholt worden, obwohl es einen gültigen Sicherungs-Schlüssel gibt. Bitte auf dem Homeserver nachsehen.';
             }
         }
         foreach ($this->all() as $t) {

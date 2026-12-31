@@ -141,9 +141,12 @@ einmal() {
   local bereich=()
   [ -n "${4:-}" ] && bereich=(--range "$4")
   rm -f "$2" "$arbeit/kopf"
-  status=$(curl -q -sS -K "$arbeit/curl.conf" --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 55 \
+  # ulimit zusätzlich zu --max-filesize: das greift bei curl vor 8.4 nur, wenn der Server eine Länge nennt (Prüfung 60)
+  status=$(ulimit -f $(($3 / 1024 + 64)); curl -q -sS -K "$arbeit/curl.conf" --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 55 \
     --max-filesize "$3" ${bereich[@]+"${bereich[@]}"} -D "$arbeit/kopf" -o "$2" -w '%{http_code}' "$LK_URL/admin/api/sicherung/$1" 2>"$arbeit/curl.err")
   rc=$?
+  # Grenze erreicht: SIGXFSZ (128 + 25) oder doch mehr geschrieben als erlaubt
+  if [ "$rc" = 153 ] || { [ -f "$2" ] && [ "$(groesse "$2")" -gt "$3" ]; }; then rc=63; rm -f "$2"; fi
 }
 kopfwert() { # $1 = Name in Kleinbuchstaben
   tr -d '\r' < "$arbeit/kopf" 2>/dev/null | awk -F': *' -v n="$1" 'tolower($1) == n { v = $2 } END { print v }'
@@ -225,6 +228,8 @@ fi
 holen paket "$arbeit/paket.tar" $((LK_MAX_PAKET_MB * 1048576)) || fehler "Paket: 404"
 laenge=$(kopfwert content-length)
 [ -z "$laenge" ] || [ "$laenge" = "$(groesse "$arbeit/paket.tar")" ] || fehler "Paket ist unvollständig"
+# Nur unkomprimiert: tar entpackte sonst auch gzip, xz oder zstd, und aus wenigen MB würden Terabytes. Das Paket beginnt immer mit dem Namen MANIFEST.json.
+[ "$(head -c 13 "$arbeit/paket.tar" | tr -d '\0')" = MANIFEST.json ] || fehler "Paket ist kein unkomprimiertes Archiv von Lichtkammer"
 tar -tf "$arbeit/paket.tar" > "$arbeit/namen" || fehler "Paket ist kein lesbares Archiv"
 tar -tvf "$arbeit/paket.tar" > "$arbeit/arten" || fehler "Paket ist kein lesbares Archiv"
 [ "$(grep -c . "$arbeit/namen")" = "$(grep -c '^-' "$arbeit/arten")" ] && [ "$(grep -c . "$arbeit/arten")" = "$(grep -c '^-' "$arbeit/arten")" ] \
