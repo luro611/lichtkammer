@@ -1,6 +1,6 @@
 # Entwurf: Automatische Sicherung per Token (E11 a)
 
-Stand: 20.11.2026. Entwurf, **noch nichts gebaut, nichts hochgeladen, nichts am Server geändert**.
+Stand: 20.11.2026, Ergänzungen aus der Fable-Prüfung vom 31.12.2026 in Abschnitt 12 (gehen den älteren Abschnitten vor). Entwurf, **noch nichts gebaut, nichts hochgeladen, nichts am Server geändert**.
 Grundlage: Entwurf `20` (Abschnitt 2.2, E11 a), Prüfung `21` (M4, M6), Berichte `34` und `35` (Sicherungsweg, Fable-Auflagen), `docs/betrieb/Wiederherstellung.md`, Code von `BackupPages`, `Backup`, `Tar`, `Restore`, `RateLimiter`, Router, `Request`, `public/.htaccess`.
 Risiko des Bausteins: **hoch** (neue Anmeldeart ohne Passwort und Code, die an Daten kommt, die Fotos mit GPS und die Datenbank enthalten). **Fable prüft diesen Entwurf vor dem Bau (Pflicht).**
 
@@ -244,3 +244,81 @@ Alle vier Fragen aus Abschnitt 10 sind **wie empfohlen** entschieden:
 4. Start ohne Ende-zu-Ende-Verschlüsselung und ohne feste Adressbindung; später nachrüstbar.
 
 Vor dem Bau bleibt eine **Fable-Prüfung des Entwurfs** Pflicht (Abschnitt 9).
+
+## 12. Ergänzungen aus der Prüfung (31.12.2026, Fable 5.2, Bericht `56`)
+
+Ergebnis der Pflichtprüfung: **bauen ja, mit den Bedingungen P1 bis P9.** Sie sind Teil des Entwurfs und gehen den Abschnitten 1 bis 8 vor, wo sie ihnen widersprechen. Die Entscheidungen aus Abschnitt 11 bleiben unverändert. Verglichen wurde mit dem Code vom 31.12.2026 (Version 1.0.0 plus Update im Admin, Schema 11).
+
+### P1 (hoch): Ein gestohlener Schlüssel muss auffallen
+
+„Zuletzt benutzt“ und `last_ip_prefix` (3.5, 4) zeigen nur den **letzten** Abruf. Der Homeserver überschreibt sie jede Nacht; ein Dieb, der tagsüber alles abholt, ist am Morgen nicht mehr zu sehen. Die Aussage in Abschnitt 8 („begrenzt und erkannt“) stimmt so nicht. Ohne feste Adressbindung (Entscheidung 4 bleibt) kommen drei billige Signale dazu:
+
+- **Adresswechsel ins Protokoll:** Weicht das Präfix vom zuletzt gespeicherten ab, entsteht ein Eintrag `backup_token_address` (Kennung, neues Präfix), höchstens einer je Schlüssel und Tag. Kein Hinweisband (im Heimnetz Alltag), aber eine Spur, die bleibt.
+- **Zu viele Pakete:** Zähler je Schlüssel über 24 Stunden. Ab dem 4. Paket in 24 Stunden gelbes Hinweisband „Schlüssel … hat ungewöhnlich oft die Sicherung geholt“, ab dem 7. Antwort `429` bis zum nächsten Tag. Das Skript holt ein Paket je Nacht.
+- **Wiederabruf:** Spalte `max_photo_id` je Schlüssel (höchste Foto-Nummer, deren Original ab Byte 0 abgerufen wurde). Ein Abruf ab Byte 0 für eine Nummer **darunter** zählt in `refetch_count`. Das Skript holt nur Fehlendes, ein Dieb muss alles holen. Ab 20 Wiederabrufen in 24 Stunden: Hinweisband und Protokolleintrag `backup_token_refetch` (einmal je Tag). Ein neu aufgesetzter Homeserver löst das einmal aus; richtig ist dort ohnehin ein neuer Schlüssel.
+
+Zusätzliche Spalten in Migration (siehe P10 zur Nummer): `max_photo_id`, `refetch_count`, `refetch_day`, `pkg_day`, `pkg_count`, `orig_count`, `orig_bytes`.
+
+### P2 (mittel): Die vier Wege nicht über `AdminController::add()` eintragen
+
+Abschnitt 2 sagt „als öffentlich markiert“. Die Hülle `add()` ruft aber auch für öffentliche Wege zuerst `fullSession()` auf (liest das Sitzungs-Cookie, kann `last_seen_at` schreiben oder eine abgelaufene Sitzung löschen), verarbeitet das Meldungs-Cookie und antwortet bei falschem Transport mit einer HTML-Seite. Das widerspricht „nie `fullSession()`, nie Cookie“.
+
+- Die vier Wege werden **direkt am Router** eingetragen, mit eigener kleiner Hülle: Transport prüfen, Methode prüfen (P4), Schlüssel prüfen, Handler. Keine Sitzung, kein Meldungs-Cookie, kein `page()`. Alle Antworten sind `text/plain` oder die Datei.
+- Test: Anfrage mit gültigem Sitzungs-Cookie **und** gültigem Schlüssel ändert die Zeile in `sessions` nicht und setzt kein `Set-Cookie`.
+- Für die Gegenprobe über alle Wege (Abschnitt 2) bekommt `Router` eine lesende Methode für die Liste der Muster.
+
+### P3 (mittel): Sperre genauer festlegen
+
+- **Reihenfolge:** erst prüfen (ein SHA-256, billig), **dann** nur Fehlversuche buchen. Ein gültiger Schlüssel wird von `tokfail` und `tokglobal` **nie** abgewiesen, auch nicht von einer gesperrten Adresse. Raten ist bei 256 Bit aussichtslos; die Zähler begrenzen nur Last und Protokoll. So kann niemand den Homeserver aussperren, auch nicht aus demselben Netz (Mobilfunk-NAT, IPv6 /64).
+- **Nicht die globale Bremse von `RateLimiter::gate()` benutzen** (`$globalBrake`): Sie zählt in der Art `global`, die auch die Anmeldung benutzt. Fehlversuche mit erfundenen Schlüsseln würden sonst die **Anmeldung aller Konten** bremsen. `tokglobal` ist eine eigene Regel mit festem Schlüsselwert.
+- **Ohne aktiven Schlüssel** (Antwort 404) wird nichts gezählt und nichts geschrieben.
+- Nach Erreichen einer Sperre wird nicht weiter gebucht (so arbeitet `gate()` schon); damit ist die Zahl der Schreibvorgänge durch Fremde auf 60 je Viertelstunde begrenzt. Test dafür.
+
+### P4 (mittel): `HEAD` abweisen
+
+Der Router behandelt `HEAD` wie `GET`. Auf `/paket` liefe dann `VACUUM INTO`, der Zähler `tokpkg` würde verbraucht, und weil nichts gesendet wird, bliebe die Datenbankkopie bis zu einer Stunde im Datenordner liegen. Die eigene Hülle (P2) antwortet auf alles außer `GET` mit 404, **vor** der Prüfung des Schlüssels.
+
+### P5 (mittel): Update-Rückweg darf einen Widerruf nicht aufheben
+
+`Update/DbRestore` spielt die Datenbank von vor dem Update zurück. Ein Schlüssel, der danach widerrufen wurde, wäre wieder gültig. `DbRestore::restore()` löscht deshalb neben `sessions` auch `backup_tokens` (falls die Tabelle da ist); die Update-Seite sagt dazu: „Schlüssel für den Homeserver bitte neu erzeugen.“ Folge: `DbRestore.php` gehört zum Vertrauenskern (`TrustCore`), das Release mit diesem Baustein braucht die **Wurzelsignatur**. Test in `tests/updatetausch.php`.
+
+### P6 (mittel): Protokoll und Schreiblast
+
+Heute entsteht je Original ein Eintrag `backup_originals`. Beim ersten Lauf des Skripts wären das so viele Einträge, wie es Fotos gibt; die Protokollseite prüft bei jedem Öffnen die ganze Kette.
+
+- Mit Schlüssel: `backup_package` je Paket (`via=token,key=<Kennung>`), `backup_originals` **einmal je Lauf** (wenn dieser Schlüssel 60 Minuten lang kein Original geholt hat). Mengen stehen in `orig_count`/`orig_bytes` der Tabelle, nicht im Protokoll.
+- `user_id` im Protokoll ist leer, im Detail steht nur die Kennung. Der **Name** des Schlüssels ist eine Eingabe und kommt nie ins Protokoll (das Muster von `Audit` ließe ihn auch nicht zu). Name: 1 bis 40 Zeichen, Buchstaben, Ziffern, Leerzeichen, `-`, `_`.
+- `last_used_at`, `use_count` und das Präfix höchstens einmal je Minute schreiben, nicht je Scheibe.
+- Neue Ereignisse in `Audit::EVENTS`: `backup_token_created`, `backup_token_revoked`, `backup_token_locked`, `backup_token_address`, `backup_token_refetch`.
+
+### P7 (mittel): Das Skript traut dem Server nicht
+
+Wird der Webserver übernommen, darf er über das Skript nichts auf dem Homeserver anrichten.
+
+- **Liste:** jede Zeile gegen feste Muster prüfen (Nummer nur Ziffern, SHA-256 64 Hexzeichen, Größe Ziffern, Pfad genau `xx/<24 Hex>.<Endung>` wie `Restore::ORIG_REL`). Eine Zeile, die nicht passt, bricht den Lauf mit Fehler ab. Der Pfad aus der Liste wird nie ungeprüft als Dateiname benutzt.
+- **Paket:** vor dem Auspacken `tar -tvf` prüfen: nur reguläre Dateien, nur `MANIFEST.json`, `originals.sha256`, `lichtkammer.sqlite` und `files/…` (Zeichen `A-Za-z0-9._/-`, kein `..`, kein führender `/`). Alles andere (Verknüpfungen, `originals/…`, absolute Pfade) ist ein Fehler. Auspacken in einen frischen Ordner mit `--no-same-owner --no-same-permissions`.
+- Bei `429` die Angabe `Retry-After` beachten (nicht dreimal sofort wiederholen, sonst sperrt sich der Lauf über `tokpkg` selbst). Bei Zeitüberschreitung die Scheibe halbieren (bis 4 MB), statt mit 32 MB zu wiederholen.
+
+### P8 (mittel): Keine Verknüpfung `originals` im Paketordner
+
+Abschnitt 5 legt in jeden Paketordner eine Verknüpfung `originals` auf das gemeinsame Archiv. Zwei Probleme:
+
+- `Restore::moveOriginals()` **verschiebt** Originale aus dem Bereitstellungsordner und **löscht** Quellen, die am Ziel schon liegen. Wird ein solcher Ordner direkt eingebunden (Docker-Volume), leert eine Wiederherstellung oder Probe das Archiv auf dem Homeserver.
+- `tools/restore-probe.sh` benutzt `docker cp`, das Verknüpfungen nicht folgt: Die Probe sähe keine Originale.
+
+Stattdessen: Der Paketordner enthält **keine** Verknüpfung. Das Skript bekommt den Aufruf `--bereitstellen <Paketordner> <Ziel>`: Es legt in `<Ziel>` einen vollständigen Wiederherstellungsordner an (Paket kopiert, Originale laut `originals.sha256` als **Kopie**, auf demselben Dateisystem wahlweise als harte Verknüpfung) und prüft dabei die Prüfsummen. Das Archiv `originale/` wird nie beschreibbar an einen Container gegeben. `Sicherung-Homeserver.md` und `Wiederherstellung.md` beschreiben genau diesen Weg; die Probe läuft gegen `<Ziel>`.
+
+### P9 (mittel): Zurücksetzen des Erzeuger-Kontos widerruft dessen Schlüssel
+
+3.3 prüft bei jedem Gebrauch: Konto gesperrt, gelöscht, nicht mehr Administrator. Dazu kommt: Wird das Konto des Erzeugers **zurückgesetzt** (`Accounts::createReenroll`, Ereignis `account_reset`) oder läuft der **Notfall-Reset** (`emergency_reset`), werden seine Schlüssel in derselben Transaktion widerrufen. Ein Zurücksetzen geschieht bei Verdacht; ein Schlüssel aus dieser Zeit soll nicht weitergelten. Ein Passwortwechsel widerruft weiterhin nicht.
+
+### P10 (niedrig, nur Hinweise)
+
+- **Nummer der Migration:** Schema steht heute bei 11; „Migration 12“ gilt nur, wenn bis zum Bau keine andere dazukommt. Die nächste freie Nummer nehmen.
+- **Wartung:** Während eines Updates (`Maintenance::active`) antworten die vier Wege mit `503` und `Retry-After: 60` (Prüfung im Handler, nicht in `Maintenance`, damit der Vertrauenskern dafür unberührt bleibt). Das Skript wartet und versucht es erneut.
+- **Hinweisband „letzter Abruf älter als 3 Tage“** nur, wenn es einen aktiven Schlüssel gibt.
+- **Anzeige des Schlüssels:** Antwort direkt auf den `POST`; ein erneutes Absenden (Neu laden) darf keinen zweiten Schlüssel erzeugen (Einmal-Wert im Formular).
+- **Range:** sehr lange Ziffernfolgen in `Range` begrenzen (höchstens 15 Stellen), in der gemeinsamen Hilfsmethode.
+- **Ort der Sicherung:** pve10 ist Testserver und Ort für den Bau und die Probe. Wo die echte nächtliche Sicherung auf Dauer liegt (pve01 oder ein eigener LXC), entscheidet Lutz vor dem Dauerbetrieb.
+- **Aufwand:** mit P1 bis P9 etwa 4 statt 3 Arbeitstage.
+- **Abschnitt 8, Schritte 1 und 2:** Der Livegang ist erfolgt (1.0.0). Ob die Messung auf all-inkl (60 Sekunden, Durchsatz) gemacht wurde, ist nicht belegt; T5 bleibt Bedingung vor dem ersten echten Schlüssel.
