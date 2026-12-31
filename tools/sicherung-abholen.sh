@@ -129,6 +129,7 @@ else
   mkdir "$LK_ZIEL/.sperre.d" 2>/dev/null || fehler "es läuft schon ein Abruf (sonst $LK_ZIEL/.sperre.d entfernen)"
   sperre_dir="$LK_ZIEL/.sperre.d"
 fi
+rm -rf "$LK_ZIEL"/.arbeit.* # Reste eines hart abgebrochenen Laufs (enthalten den Schlüssel); die Sperre haben wir
 arbeit=$(mktemp -d "$LK_ZIEL/.arbeit.XXXXXX") || fehler "Arbeitsordner"
 printf 'header = "Authorization: Bearer %s"\n' "$token" > "$arbeit/curl.conf" # printf ist eingebaut: nicht in ps sichtbar
 unset token
@@ -184,7 +185,7 @@ liste_holen() {
   holen liste "$arbeit/liste" $((64 * 1048576)) || fehler "Liste: 404"
   # jede Zeile gegen feste Muster; eine falsche bricht ab (der Pfad wird sonst nie benutzt)
   awk -F'\t' '
-    NF != 4 || $1 !~ /^[0-9]+$/ || length($1) > 9 || $2 !~ /^[0-9a-f]+$/ || length($2) != 64 || $3 !~ /^[0-9]+$/ || length($3) > 12 { exit 1 }
+    NF != 4 || $1 !~ /^[1-9][0-9]*$/ || length($1) > 9 || $2 !~ /^[0-9a-f]+$/ || length($2) != 64 || $3 !~ /^(0|[1-9][0-9]*)$/ || length($3) > 12 { exit 1 }
     { n = split($4, p, /[\/.]/)
       if (n != 3 || length(p[1]) != 2 || p[1] !~ /^[0-9a-f]+$/ || length(p[2]) != 24 || p[2] !~ /^[0-9a-f]+$/ || length(p[3]) < 2 || length(p[3]) > 5 || p[3] !~ /^[a-z0-9]+$/ || $4 != p[1] "/" p[2] "." p[3]) exit 1 }
   ' "$arbeit/liste" || fehler "die Liste des Servers enthält eine unerlaubte Zeile; nichts davon wird benutzt"
@@ -301,6 +302,7 @@ behalten=$(
   # je Monat das erste, davon die letzten M Monate
   printf '%s\n' "$alle" | awk '!(substr($0, 1, 7) in m) { m[substr($0, 1, 7)] = 1; print }' | sort -r | head -n "$LK_PAKETE_MONATLICH"
 )
+[ -n "$behalten" ] || fehler "Aufbewahrung: Liste der Pakete nicht lesbar; nichts gelöscht"
 for p in $(ls "$LK_ZIEL/pakete" | grep -E "$PAKET_RE"); do
   printf '%s\n' "$behalten" | grep -qx "$p" || rm -rf "${LK_ZIEL:?}/pakete/$p"
 done

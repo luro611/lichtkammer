@@ -72,6 +72,11 @@ $save(['veroeffentlichen' => '1']);
 $svc->builder->beforeSwitch = null;
 check('H10: während des Baus gespeichert, Band bleibt', $dirty() === '1');
 
+$seq = static fn (): int => (int) $db->value("SELECT v FROM meta WHERE k = 'save_seq'");
+$before = $seq();
+$b->get('/admin/veroeffentlichen');
+check('H10: „Veröffentlichen“ nur ansehen zählt nicht als Speichern', $seq() === $before);
+
 // --- H8 ---
 $ht = (string) file_get_contents(__DIR__ . '/../public/media/.htaccess');
 preg_match('~<FilesMatch "(\(\?i\)[^"]+)">~', $ht, $mm);
@@ -107,6 +112,10 @@ foreach ([
     "UPDATE files SET path = '../lichtkammer.sqlite' WHERE kind = 'svg'",
     "UPDATE files SET public_name = '../../index.php' WHERE kind = 'svg'",
     "UPDATE files SET legacy_public_path = 'dokumente/../../x.pdf' WHERE kind = 'svg'",
+    "UPDATE photos SET token = '../../../public/x'",
+    "UPDATE files SET token = '../../ab' WHERE kind = 'svg'",
+    "UPDATE pages SET slug = '../../../public/x'",
+    "INSERT INTO galleries(slug, title, created_at, updated_at) VALUES('../../x', 'x', 1, 1)",
 ] as $i => $sql) {
     check('H3: veränderter Pfad wird abgelehnt (' . ($i + 1) . ')', !$passes($sql));
 }

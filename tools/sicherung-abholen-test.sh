@@ -74,7 +74,7 @@ foreach ([9 * 1048576, 12345] as $i => $n) {
     $rel = 'a' . $i . '/' . bin2hex(random_bytes(12)) . '.jpg';
     @mkdir(dirname($c->originalsDir() . '/' . $rel), 0700, true);
     file_put_contents($c->originalsDir() . '/' . $rel, $bytes);
-    $s->db->run("INSERT INTO photos(token, original_path, sha256, bytes, mime, created_at, updated_at) VALUES(?,?,?,?,'image/jpeg',1,1)", ['t' . $i, $rel, hash('sha256', $bytes), $n]);
+    $s->db->run("INSERT INTO photos(token, original_path, sha256, bytes, mime, created_at, updated_at) VALUES(?,?,?,?,'image/jpeg',1,1)", [bin2hex(random_bytes(12)), $rel, hash('sha256', $bytes), $n]);
 }
 @mkdir($c->dataDir() . '/files/ab', 0700, true);
 file_put_contents($c->dataDir() . '/files/ab/privat.pdf', '%PDF-test');
@@ -114,10 +114,12 @@ frei
 
 echo "== Fortsetzen und Prüfen"
 rel=$(hol bash -c 'cd /aus/ziel/originale && find . -type f -size +1M | head -1')
+hol bash -c "mkdir /aus/ziel/.arbeit.alt && echo geheim > /aus/ziel/.arbeit.alt/curl.conf"
 hol bash -c "cd /aus/ziel/originale && head -c 1000000 '$rel' > '$rel.part' && rm '$rel'"
 t "Trockenlauf nennt ein fehlendes Original" eval 'lauf gut --trocken && meldet "und 1 Original"'
 t "Lauf setzt die Teildatei fort" lauf gut
 t "… Prüfsummen stimmen" pruefsummen
+t "Arbeitsordner eines abgebrochenen Laufs (mit Schlüssel) ist weg" hol test ! -e /aus/ziel/.arbeit.alt
 t "--pruefen bestanden" lauf gut --pruefen
 hol bash -c "cd /aus/ziel/originale && printf X | dd of='$rel' bs=1 seek=5 conv=notrunc 2>/dev/null"
 lauf gut --pruefen; rc=$?

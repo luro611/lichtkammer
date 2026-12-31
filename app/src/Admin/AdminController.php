@@ -251,7 +251,7 @@ final class AdminController
     /** $n = genaue Zahl (aus dem Probelauf); ohne Angabe zählt jeder Aufruf mit $dirty eine Änderung dazu. */
     private function setSiteDirty(bool $dirty, ?int $n = null): void
     {
-        if ($dirty) {
+        if ($dirty && $n === null) { // mit $n wird nur der Stand des Probelaufs vermerkt, nichts gespeichert
             $this->s->db->run("INSERT INTO meta(k, v) VALUES('save_seq', '1') ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + 1");
         }
         $n = $dirty ? ($n ?? ($this->siteDirty() ? $this->dirtyCount() + 1 : 1)) : 0;

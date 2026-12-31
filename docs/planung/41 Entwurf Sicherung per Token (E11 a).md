@@ -330,3 +330,8 @@ Stattdessen: Der Paketordner enthält **keine** Verknüpfung. Das Skript bekommt
 1. Sperren des Erzeuger-Kontos widerruft dessen Schlüssel (3.3, ergänzt P9).
 2. `tools/sicherung-abholen.sh` und die Anleitung (im Zip als `tools/Sicherung-Homeserver.md`) kommen ins Release-Paket. Dafür erlaubt `Update/PackagePolicy` genau diese zwei Pfade unter `tools/` (geprüft, nie installiert).
 
+## 14. Änderungen aus der Code-Prüfung (31.12.2026, Bericht `59`)
+
+- **P1, Wiederabruf:** Gezählt wird nicht nur ab Byte 0, sondern auch bei jedem Wechsel auf ein anderes Foto (Spalte `last_orig_id`), sonst umgeht `bytes=1-` die Zähler.
+- **P1, Adresswechsel:** höchstens ein Eintrag je **Adresse** und Tag (statt je Tag), höchstens 10 je Schlüssel und Tag.
+- **P10, Hinweisband:** Gibt es keinen aktiven Schlüssel mehr, nennt das Band abgelaufene oder durch das Konto ungültige Schlüssel, bis sie widerrufen sind oder ein neuer da ist.

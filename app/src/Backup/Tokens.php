@@ -20,6 +20,7 @@ final class Tokens
     public const PKG_WARN = 4;               // Pakete in 24 Stunden: Hinweis (P1)
     public const PKG_MAX = 6;                // Pakete je Tag, danach 429
     public const REFETCH_WARN = 20;          // Wiederabrufe je Tag (P1)
+    public const ADDR_LOG_MAX = 10;          // Einträge „neue Adresse“ je Schlüssel und Tag
     private const DUMMY_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
     private const ACTIVE_SQL = "t.revoked_at IS NULL AND t.expires_at > ? AND u.role = 'admin' AND u.disabled_at IS NULL";
 
@@ -117,7 +118,7 @@ final class Tokens
         if (!$changed && $t['last_used_at'] !== null && $now - (int) $t['last_used_at'] < 60) {
             return;
         }
-        if ($changed && !$this->loggedSince($t, 'backup_token_address', intdiv($now, 86400) * 86400)) {
+        if ($changed && $this->addressIsNews($t, $prefix, intdiv($now, 86400) * 86400)) {
             $audit->log('backup_token_address', null, 'via=token,key=' . $t['token_id'], $prefix);
         }
         $this->db->run('UPDATE backup_tokens SET last_used_at = ?, last_ip_prefix = ?, use_count = use_count + 1 WHERE id = ?', [$now, $prefix, $t['id']]);
@@ -134,7 +135,7 @@ final class Tokens
     }
 
     /**
-     * Abruf eines Originals ab Byte 0: Mengen, höchste Foto-Nummer, Wiederabrufe (P1) und einmal je Lauf das Protokoll (P6).
+     * Beginn des Abrufs eines Originals (ab Byte 0 oder ein anderes Foto als zuletzt): Mengen, höchste Foto-Nummer, Wiederabrufe (P1) und einmal je Lauf das Protokoll (P6).
      */
     public function noteOriginal(int $id, int $photoId, int $size, string $prefix, Audit $audit): void
     {
@@ -156,8 +157,8 @@ final class Tokens
                 $audit->log('backup_originals', null, 'via=token,key=' . $t['token_id'], $prefix);
             }
             $this->db->run(
-                'UPDATE backup_tokens SET max_photo_id = MAX(max_photo_id, CAST(? AS INTEGER)), refetch_day = ?, refetch_count = ?, orig_count = orig_count + 1, orig_bytes = orig_bytes + ?, last_orig_at = ? WHERE id = ?',
-                [$photoId, $day, $count, $size, $now, $id],
+                'UPDATE backup_tokens SET max_photo_id = MAX(max_photo_id, CAST(? AS INTEGER)), refetch_day = ?, refetch_count = ?, orig_count = orig_count + 1, orig_bytes = orig_bytes + ?, last_orig_at = ?, last_orig_id = ? WHERE id = ?',
+                [$photoId, $day, $count, $size, $now, $photoId, $id],
             );
         });
     }
@@ -193,6 +194,9 @@ final class Tokens
         }
         foreach ($this->all() as $t) {
             $name = '„' . $t['name'] . '“';
+            if ($active === [] && in_array($t['status'], ['abgelaufen', 'ungültig (Konto)'], true)) { // sonst endet die Sicherung still (Prüfung 59, B3)
+                $w[] = 'Der Sicherungs-Schlüssel ' . $name . ' gilt nicht mehr (' . ($t['status'] === 'abgelaufen' ? 'abgelaufen' : 'das Konto ist gesperrt oder kein Administrator mehr') . '), der Homeserver holt damit keine Sicherung. Bitte einen neuen erzeugen oder diesen widerrufen.';
+            }
             if ($t['status'] === 'aktiv' && (int) $t['expires_at'] - $now <= 30 * 86400) {
                 $w[] = 'Der Sicherungs-Schlüssel ' . $name . ' läuft am ' . gmdate('d.m.Y', (int) $t['expires_at']) . ' ab. Bitte rechtzeitig einen neuen erzeugen.';
             }
@@ -206,6 +210,21 @@ final class Tokens
             }
         }
         return $w;
+    }
+
+    /**
+     * Neue Adresse heute noch nicht vermerkt? Je Adresse, nicht je Tag: Wechselt der Homeserver selbst täglich die Adresse,
+     * verbrauchte er sonst den einen Eintrag, und eine fremde fiele nicht auf (Prüfung 59, B2). Höchstens ADDR_LOG_MAX je Tag.
+     *
+     * @param array<string,mixed> $t
+     */
+    private function addressIsNews(array $t, string $prefix, int $since): bool
+    {
+        $r = $this->db->one(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(ip_prefix = ?), 0) AS same FROM audit_log WHERE event = 'backup_token_address' AND detail = ? AND at >= ?",
+            [$prefix, 'via=token,key=' . $t['token_id'], $since],
+        );
+        return (int) $r['same'] === 0 && (int) $r['n'] < self::ADDR_LOG_MAX;
     }
 
     /** @param array<string,mixed> $t */

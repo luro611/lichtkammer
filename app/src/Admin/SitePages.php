@@ -411,10 +411,13 @@ trait SitePages
     {
         $b = $this->s->builder;
         $this->s->files->repairPublicCopies(200); // fehlende öffentliche Kopien nachziehen, bevor der Probelauf sie als Fehler meldet
+        $seq = $this->saveSeq();
         $plan = $b->plan();
         // Zähler bleibt „Speichervorgänge“ (wie im Band); der Probelauf entscheidet nur, ob überhaupt etwas offen ist.
         $open = $plan['changes'] !== [] || $b->current() === null;
-        $this->setSiteDirty($open, $open && $this->siteDirty() ? $this->dirtyCount() : 1);
+        if ($open || $this->saveSeq() === $seq) { // während des Probelaufs gespeichert: Hinweisband stehen lassen (wie H10)
+            $this->setSiteDirty($open, $open && $this->siteDirty() ? $this->dirtyCount() : 1);
+        }
         return $this->page('admin/publish', [
             'title' => 'Veröffentlichen', 'plan' => $plan, 'releases' => $b->releases(), 'current' => $b->current(), 'error' => $error, 'ok' => $ok,
             'drafts' => $this->s->db->all("SELECT id, title FROM pages WHERE status <> 'published' ORDER BY title"),

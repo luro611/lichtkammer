@@ -117,6 +117,7 @@ final class Restore
             }
             @chmod($work, 0600);
             $stats = $this->validate($work, $keys);
+            self::dropAccess($work); // vor dem Tausch: bricht danach etwas ab, gilt trotzdem kein alter Zugang (Prüfung 59, B5)
         } catch (\Throwable $t) {
             @unlink($work);
             throw $t instanceof RestoreException ? $t : new RestoreException('Die Datenbank der Sicherung ist nicht lesbar oder beschädigt.');
@@ -151,6 +152,17 @@ final class Restore
         (new Audit($db, $keys, $clock))->log('backup_restored', null, 'users=' . $stats['users'] . ',photos=' . $stats['photos'] . ',schema=' . $stats['schema'], $ipPrefix);
         @unlink($this->dir() . '/lichtkammer.sqlite'); // die Datenbank soll nicht länger im Webroot liegen
         return ['users' => $stats['users'], 'photos' => $stats['photos'], 'schema' => $stats['schema'], 'files' => $files, 'originals' => $info['originals']];
+    }
+
+    /** Sitzungen, vertraute Geräte und Sicherungs-Schlüssel aus der Arbeitskopie entfernen (ältere Schemata kennen nicht alle Tabellen). */
+    private static function dropAccess(string $file): void
+    {
+        $pdo = new \PDO('sqlite:' . $file, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+        foreach (['sessions', 'trusted_devices', 'backup_tokens'] as $t) {
+            if ($pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '$t'")->fetchColumn() !== false) {
+                $pdo->exec("DELETE FROM $t");
+            }
+        }
     }
 
     /** @return array{users:int,photos:int,schema:int} @throws RestoreException */
@@ -200,6 +212,11 @@ final class Restore
             ['photos', 'original_path', self::ORIG_REL . 'D'],
             ['photo_variants', 'path', '~^[0-9a-f]{2}/[0-9a-f]{24}-[0-9]{1,5}\.(jpg|webp|avif)$~D'],
             ['files', 'path', '~^[0-9a-f]{2}/[0-9a-f]{24}\.(pdf|svg|png|jpg|webp)$~D'],
+            // keine Pfadspalten, aber daraus entstehen Dateinamen: Bildvarianten, öffentliche Kopien, Ordner der fertigen Seiten (Prüfung 59, B4)
+            ['photos', 'token', '~^[0-9a-f]{24}$~D'],
+            ['files', 'token', '~^[0-9a-f]{24}$~D'],
+            ['galleries', 'slug', '~^[a-z0-9-]{1,120}$~D'],
+            ['pages', 'slug', '~^[a-z0-9-]{1,120}$~D'],
         ];
         foreach ($rules as [$table, $col, $pattern]) {
             if (!$has($table)) {

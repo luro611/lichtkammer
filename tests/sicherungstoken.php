@@ -167,7 +167,16 @@ $A['clock']->advance(86400);
 $moves = $events('backup_token_address');
 $api('ping', $token, [], 'GET', '192.0.2.200');
 $api('ping', $token, [], 'GET', '198.51.100.20');
-check('Token: Adresswechsel ins Protokoll, höchstens einmal je Tag', $events('backup_token_address') === $moves + 1);
+$api('ping', $token, [], 'GET', '192.0.2.200');
+$api('ping', $token, [], 'GET', '198.51.100.20');
+check('Token: Adresswechsel ins Protokoll, je Adresse höchstens einmal am Tag', $events('backup_token_address') === $moves + 2);
+$api('ping', $token, [], 'GET', '203.0.113.77');
+check('Token: eine weitere fremde Adresse am selben Tag bleibt sichtbar', $events('backup_token_address') === $moves + 3 && str_starts_with((string) $db->value("SELECT ip_prefix FROM audit_log WHERE event = 'backup_token_address' ORDER BY id DESC LIMIT 1"), '203.0.113.'));
+for ($i = 1; $i <= 15; $i++) {
+    $api('ping', $token, [], 'GET', '10.0.' . $i . '.1');
+}
+check('Token: höchstens 10 Einträge zu Adressen am Tag', $events('backup_token_address') === $moves + Tokens::ADDR_LOG_MAX);
+$api('ping', $token);
 $pst = [];
 for ($i = 0; $i < 7; $i++) {
     if ($i % 2 === 0) {
@@ -202,7 +211,15 @@ $api('original/' . $id1, $token);
 $api('original/' . $id1, $token);
 check('Token: ab 20 Wiederabrufen ein Protokolleintrag und ein Hinweis', $events('backup_token_refetch') === 1 && str_contains(implode(' ', $tk->warnings()), 'erneut abgerufen'));
 $b = lk_login($A, 'lutz', TEST_PASSWORD, $sa['secret']);
+$b = lk_login($A, 'lutz', TEST_PASSWORD, $sa['secret']);
 check('Token: Hinweisband und Systemprüfung', str_contains($b->get('/admin')->body, 'erneut abgerufen') && str_contains($b->get('/admin/system')->body, 'Sicherungs-Schlüssel'));
+$A['clock']->advance(86400);
+for ($i = 0; $i < 11; $i++) { // ohne Byte 0: darf die Zähler nicht umgehen
+    $api('original/' . $id2, $token, ['HTTP_RANGE' => 'bytes=1-']);
+    $api('original/' . $id1, $token, ['HTTP_RANGE' => 'bytes=1-']);
+    $api('original/' . $id1, $token, ['HTTP_RANGE' => 'bytes=5-']); // weiteres Stück desselben Fotos
+}
+check('Token: Abruf ohne Byte 0 zählt als Wiederabruf', (int) $db->value('SELECT refetch_count FROM backup_tokens') === 11 && $events('backup_originals') >= 2);
 $A['clock']->advance(4 * 86400);
 check('Token: Hinweis, wenn seit 3 Tagen nichts abgeholt wurde', str_contains(implode(' ', $tk->warnings()), 'seit 4 Tagen'));
 $A['clock']->advance(340 * 86400);
@@ -214,10 +231,12 @@ $b = lk_login($A, 'lutz', TEST_PASSWORD, $sa['secret']);
 $short = $make('kurz', null, 90)['token'];
 check('Token: neuer Schlüssel gilt', $api('ping', $short)->status === 200);
 $A['clock']->advance(90 * 86400);
-check('Token: abgelaufen → 401 (404, wenn kein Schlüssel mehr gültig ist)', in_array($api('ping', $short)->status, [401, 404], true));
+check('Token: abgelaufen, kein anderer gültig → 404', $tk->anyActive() === false && $api('ping', $short)->status === 404);
+check('Token: Hinweis, dass der Schlüssel nicht mehr gilt', str_contains(implode(' ', $tk->warnings()), '„kurz“ gilt nicht mehr (abgelaufen)'));
 $A['clock']->advance(1000);
 $b = lk_login($A, 'lutz', TEST_PASSWORD, $sa['secret']);
 $k1 = $make('eins')['token'];
+check('Token: abgelaufen, ein anderer gültig → 401, kein Hinweis zum alten', $api('ping', $short)->status === 401 && !str_contains(implode(' ', $tk->warnings()), 'gilt nicht mehr'));
 $make('zwei');
 $make('drei');
 check('Token: höchstens 3 gültige Schlüssel', $make('vier')['r']->status === 400 && (int) $db->value('SELECT COUNT(*) FROM backup_tokens WHERE revoked_at IS NULL AND expires_at > ?', [$A['clock']->now()]) === 3);
@@ -268,6 +287,24 @@ $wb = new TestBrowser($W['app'], $W['config']);
 $wr = $wb->post('/admin/setup/wiederherstellen', ['_csrf' => TestBrowser::csrf($wb->get('/admin/setup/wiederherstellen')), 'token' => TEST_SETUP_TOKEN]);
 $wdb = (new \Lichtkammer\App($W['config'], $W['clock'], TEST_ARGON))->services()->db;
 check('Token: die Wiederherstellung verwirft die Schlüssel', $wr->status === 200 && (int) $wdb->value('SELECT COUNT(*) FROM users') === 1 && (int) $wdb->value('SELECT COUNT(*) FROM backup_tokens') === 0);
+
+// Abbruch nach dem Tausch (Migration scheitert): die eingespielte Datenbank darf keinen gültigen Schlüssel enthalten
+$X = lk_make($s . '/x', ['LK_RESTORE_DIR' => $s . '/x/public/restore']);
+$xs = $X['app']->services();
+@mkdir($X['config']->restoreDir(), 0777, true);
+exec('tar -xf ' . escapeshellarg($s . '/paket.tar') . ' -C ' . escapeshellarg($X['config']->restoreDir()));
+$chk = new \PDO('sqlite:' . $X['config']->restoreDir() . '/lichtkammer.sqlite');
+$chk->exec("UPDATE meta SET v = '11' WHERE k = 'schema_version'"); // Tabelle ist schon da: Migration 12 scheitert
+$chk = null;
+$thrown = false;
+try {
+    (new Restore($X['config']))->restoreDatabase($xs->db, $xs->keys, $X['clock']);
+} catch (\Throwable) {
+    $thrown = true;
+}
+$chk = new \PDO('sqlite:' . $X['config']->dataDir() . '/lichtkammer.sqlite');
+check('Token: auch nach einem Abbruch beim Einspielen gilt kein alter Schlüssel', $thrown && (int) $chk->query('SELECT COUNT(*) FROM users')->fetchColumn() === 1 && (int) $chk->query('SELECT COUNT(*) FROM backup_tokens')->fetchColumn() === 0);
+$chk = null;
 
 @mkdir($s . '/r', 0700, true);
 $db->pdo->exec('VACUUM INTO ' . $db->pdo->quote($s . '/r/vorher.sqlite'));

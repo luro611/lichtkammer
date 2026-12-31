@@ -145,7 +145,8 @@ trait BackupApi
             return self::apiText("Nicht gefunden\n", 404);
         }
         [$response, $from] = self::rangeFile($req, $f, $id);
-        if ($from === 0) {
+        // Zählt je Foto, nicht nur ab Byte 0: „bytes=1-“ würde sonst alle Signale umgehen (Prüfung 59, B1). Weitere Stücke desselben Fotos zählen nicht.
+        if ($from === 0 || ($from !== null && (int) $t['last_orig_id'] !== $id)) {
             $this->tokens()->noteOriginal((int) $t['id'], $id, $f['size'], $prefix, $this->s->audit);
         }
         return $response;

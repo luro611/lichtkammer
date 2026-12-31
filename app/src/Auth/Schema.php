@@ -345,7 +345,8 @@ CREATE TABLE backup_tokens (
     pkg_count INTEGER NOT NULL DEFAULT 0,
     orig_count INTEGER NOT NULL DEFAULT 0,
     orig_bytes INTEGER NOT NULL DEFAULT 0,
-    last_orig_at INTEGER
+    last_orig_at INTEGER,
+    last_orig_id INTEGER NOT NULL DEFAULT 0
 );
 SQL,
         ];
