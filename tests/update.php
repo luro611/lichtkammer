@@ -360,6 +360,8 @@ foreach ([
 foreach (['app/templates/neu.php' => 1, 'app/src/Update/Neu.php' => 1, 'public/assets/img/a.png' => 1, 'public/.user.ini' => 1, 'public/fehler.html' => 1, 'docker/php.ini' => 1, 'NOTICE' => 1, '.env.example' => 1, 'INSTALL.txt' => 1, '.dockerignore' => 1, 'compose.yaml' => 1] as $p => $_) {
     upd_expect("Pfadregel erlaubt: $p", $u, $add($p, str_ends_with($p, '.php') ? '<?php echo 1;' : 'x'), 'OK');
 }
+check('Pfadregeln: nur die zwei Werkzeuge unter tools/, geprüft und nie installiert', PackagePolicy::classify('tools/sicherung-abholen.sh') === 'info' && PackagePolicy::classify('tools/Sicherung-Homeserver.md') === 'info'
+    && (static function (): bool { try { PackagePolicy::classify('tools/anderes.sh'); } catch (\Lichtkammer\Update\PackageRejected) { return true; } return false; })());
 check('Pfadregeln: .htaccess unter app/ und public/ zählt als installierbar', PackagePolicy::classify('app/.htaccess') === 'install' && PackagePolicy::classify('public/assets/.htaccess') === 'install');
 
 // --- 7. Zip-Bomben ----------------------------------------------------------------------------------------------------

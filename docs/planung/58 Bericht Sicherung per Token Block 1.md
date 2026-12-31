@@ -39,7 +39,7 @@ Schwache Stelle: Der Test „abgelaufen“ lässt 401 oder 404 zu (404, wenn zu 
 
 ## Offen
 
-- **Entscheidung für die Prüfung:** Wird ein Konto gesperrt oder zum Redakteur und später wiederhergestellt, gelten seine nicht widerrufenen Schlüssel wieder. Das entspricht 3.3 (Prüfung bei jedem Gebrauch). Soll das Sperren widerrufen, ist das eine kleine Änderung.
+- Entschieden (31.12.2026): Sperren widerruft die Schlüssel (siehe zweiter Nachtrag). Wer nur die Rolle Administrator verliert und zurückbekommt, hat seine Schlüssel wieder gültig (Prüfung bei jedem Gebrauch).
 - `ping` und `liste` haben keine eigene Mengenbegrenzung (der Entwurf nennt keine).
 - Nicht gebaut (Block 1): T4 (inzwischen gebaut, siehe Nachtrag unten), Messung auf all-inkl (T5), Versionsnummer, Release.
 - Nicht im Browser angesehen (Oberfläche, Kopierknopf).
@@ -51,7 +51,7 @@ Die Änderung an `app/src/Update/DbRestore.php` (Vertrauenskern) heißt: Das Rel
 
 ## Nachtrag 31.12.2026: T4 (Abholen vom Homeserver)
 
-**Gebaut:** `tools/sicherung-abholen.sh` (mit P7 und P8), `tools/sicherung-abholen-test.sh`, `docs/betrieb/Sicherung-Homeserver.md` (systemd-Timer und Cron). Ob das Skript ins Release-Paket gehört, ist offen.
+**Gebaut:** `tools/sicherung-abholen.sh` (mit P7 und P8), `tools/sicherung-abholen-test.sh`, `docs/betrieb/Sicherung-Homeserver.md` (systemd-Timer und Cron).
 
 **Test:** `tools/sicherung-abholen-test.sh --mit-probe` gegen Docker-Container (App, TLS-Proxy mit Testzertifikat, Abholer auf Debian): 38 bestanden, 0 Fehler; Wiederherstellungsprobe A mit dem bereitgestellten Ordner 8 bestanden, 2 übersprungen (Schritte mit Anmeldung).
 
@@ -64,4 +64,12 @@ Die Änderung an `app/src/Update/DbRestore.php` (Vertrauenskern) heißt: Das Rel
 4. Beschädigte Originale werden bei `--pruefen` beiseitegelegt, nicht gelöscht.
 
 **Nicht geprüft:** echte Laufzeit mit systemd auf einem LXC, Halbieren der Scheibe bei Zeitüberschreitung, Wächter-Ping, Verhalten auf all-inkl (T5).
+
+## Zweiter Nachtrag 31.12.2026: Entscheidungen von Lutz
+
+(Über die startende Sitzung weitergegeben: „Ja, so machen“.)
+
+1. **Sperren widerruft:** `Accounts::setDisabled` widerruft die Schlüssel des gesperrten Kontos; Test in `tests/sicherungstoken.php`.
+2. **Release-Paket:** `tools/release-zip.sh` legt `tools/sicherung-abholen.sh` und `tools/Sicherung-Homeserver.md` (Kopie aus `docs/betrieb/`) ins Zip.
+3. **Für Opus und Fable:** `Update/PackagePolicy` (Vertrauenskern) erlaubt dafür genau diese zwei Pfade; sonst hätte „Update im Admin“ das Paket abgelehnt. `v1.0.0` enthält noch keinen Updater. Eine Installation mit dem Updater-Stand von vor dieser Änderung würde ein neues Paket ablehnen.
 

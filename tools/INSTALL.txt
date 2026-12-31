@@ -59,6 +59,11 @@ schaltet Lichtkammer nach spätestens 10 Minuten nicht von selbst auf den alten 
    (Die Kennung steht in "update/state.json" im Daten-Ordner; es gibt nur einen Ordner "alt-…", wenn das Update bestätigt war.)
 Die Datenbank wird dabei nicht zurückgesetzt. Genaueres: docs/betrieb/Update-Rettung.md.
 
+Sicherung automatisch abholen
+-----------------------------
+Ein eigener Rechner (Linux) kann die Sicherung nachts selbst holen: tools/sicherung-abholen.sh, Anleitung
+tools/Sicherung-Homeserver.md. Beides gehört nicht auf den Webspace.
+
 Prüfsumme
 ---------
 Zu jedem Zip gibt es eine Datei .sha256. Vergleiche sie mit der Prüfsumme deines heruntergeladenen Zips

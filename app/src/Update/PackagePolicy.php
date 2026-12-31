@@ -5,7 +5,7 @@ namespace Lichtkammer\Update;
 
 /**
  * Welche Pfade ein Paket enthalten darf (Entwurf 15, 10.10 S4 und S6). Feste Listen, aus dem echten Paket abgeleitet.
- * Eingespielt wird nur app/** und public/**; Docker-Dateien und Wurzeldateien werden geprüft, aber nicht installiert.
+ * Eingespielt wird nur app/** und public/**; Docker-Dateien, Wurzeldateien und die zwei Werkzeuge werden geprüft, aber nicht installiert.
  */
 final class PackagePolicy
 {
@@ -13,6 +13,8 @@ final class PackagePolicy
     public const INFO = 'info';
 
     public const ROOT_FILES = ['.dockerignore', '.env.example', 'CHANGELOG.md', 'Dockerfile', 'INSTALL.txt', 'LICENSE', 'NOTICE', 'README.md', 'VERSION', 'compose.yaml'];
+    /** Werkzeuge für den Rechner, der die Sicherung abholt: nur genau diese, nie installiert (Entwurf 41). */
+    public const TOOL_FILES = ['tools/sicherung-abholen.sh', 'tools/Sicherung-Homeserver.md'];
     public const SIGNATURE_FILES = ['MANIFEST.json', 'MANIFEST.sig', 'MANIFEST.root.sig'];
     /** Endungen unter app/ und public/ (ohne Punkt). Die Bilder und Schriften sind reine Daten; .php wird gesondert geregelt. */
     public const DATA_EXT = ['js', 'css', 'ttf', 'svg', 'txt', 'md', 'html', 'ini', 'png', 'ico', 'webp', 'woff2', 'otf'];
@@ -49,6 +51,9 @@ final class PackagePolicy
             return self::INFO;
         }
         $top = $segs[0];
+        if (in_array($rel, self::TOOL_FILES, true)) {
+            return self::INFO;
+        }
         if ($top === 'docker') {
             if (!in_array($ext, self::DOCKER_EXT, true)) {
                 throw new PackageRejected('endung_nicht_erlaubt', self::safe($rel));

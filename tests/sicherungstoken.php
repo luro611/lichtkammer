@@ -236,6 +236,17 @@ $db->run("INSERT INTO users(username, role, password_hash, created_at, webauthn_
 $svc->accounts->createReenroll($db->lastId(), $uid, '203.0.113.0/24');
 check('Token: Zurücksetzen des Kontos widerruft dessen Schlüssel', (int) $db->value('SELECT COUNT(*) FROM backup_tokens WHERE revoked_at IS NULL') === 0);
 
+// Sperren widerruft endgültig
+$db->run("UPDATE users SET totp_confirmed_at = 1 WHERE username IN ('lutz', 'zweit')"); // sonst gilt „zweit“ als letzter aktiver Administrator
+$zid = (int) $db->value("SELECT id FROM users WHERE username = 'zweit'");
+$zk = (new Tokens($db, $A['clock']))->create('zweit', 90, $zid, 'x-zweit')['token'];
+check('Token: Schlüssel des zweiten Administrators gilt', $api('ping', $zk)->status === 200);
+$revoked = $events('backup_token_revoked');
+$svc->accounts->setDisabled($uid, $zid, true, '203.0.113.0/24');
+$svc->accounts->setDisabled($uid, $zid, false, '203.0.113.0/24');
+check('Token: Sperren widerruft die Schlüssel, Entsperren macht sie nicht wieder gültig', $db->value("SELECT revoked_at FROM backup_tokens WHERE name = 'zweit'") !== null
+    && $events('backup_token_revoked') === $revoked + 1 && in_array($api('ping', $zk)->status, [401, 404], true) && $db->value('SELECT disabled_at FROM users WHERE id = ?', [$zid]) === null);
+
 // Notfall-Reset
 $N = lk_make($s . '/n', ['LK_RESET_TOKEN' => TEST_RESET_TOKEN]);
 lk_setup($N);

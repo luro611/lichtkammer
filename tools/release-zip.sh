@@ -21,9 +21,10 @@ NAME="lichtkammer-$VERSION"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/$NAME" dist
-git archive --format=tar HEAD app public docker Dockerfile compose.yaml .dockerignore .env.example LICENSE NOTICE README.md tools/INSTALL.txt | tar -x -C "$TMP/$NAME"
+git archive --format=tar HEAD app public docker Dockerfile compose.yaml .dockerignore .env.example LICENSE NOTICE README.md tools/INSTALL.txt tools/sicherung-abholen.sh docs/betrieb/Sicherung-Homeserver.md | tar -x -C "$TMP/$NAME"
 mv "$TMP/$NAME/tools/INSTALL.txt" "$TMP/$NAME/INSTALL.txt"
-rmdir "$TMP/$NAME/tools"
+mv "$TMP/$NAME/docs/betrieb/Sicherung-Homeserver.md" "$TMP/$NAME/tools/Sicherung-Homeserver.md"
+rmdir "$TMP/$NAME/docs/betrieb" "$TMP/$NAME/docs"
 echo "$VERSION" > "$TMP/$NAME/VERSION"
 
 # MANIFEST.json für „Update im Admin“ (Entwurf 15, 10.10): Dateiliste mit SHA-256, Zeitstempel = Commit (reproduzierbar).
@@ -43,7 +44,7 @@ if (( PRUEFEN )); then
   PRIVAT_MUSTER='/Users/|@g(oogle)?mail\.|\.local>|BEGIN [A-Z ]*PRIVATE KEY|/htdocs/v[0-9]{3,}|otpauth://totp/[^ ]*secret=[A-Z2-7]{16}'
   spuren=$(cd "$TMP/$NAME" && grep -rIlE "$PRIVAT_MUSTER" . || true)
   [[ -z "$spuren" ]] || { echo "Abbruch: Private Spuren im Paket (Muster PRIVAT_MUSTER):" >&2; echo "$spuren" >&2; exit 1; }
-  for must in app/src/App.php public/index.php public/media/.htaccess public/.user.ini public/fehler.html Dockerfile compose.yaml .dockerignore docker/entrypoint.sh .env.example INSTALL.txt LICENSE NOTICE VERSION; do
+  for must in app/src/App.php public/index.php public/media/.htaccess public/.user.ini public/fehler.html Dockerfile compose.yaml .dockerignore docker/entrypoint.sh .env.example INSTALL.txt LICENSE NOTICE VERSION tools/sicherung-abholen.sh tools/Sicherung-Homeserver.md; do
     [[ -e "$TMP/$NAME/$must" ]] || { echo "Abbruch: $must fehlt im Paket." >&2; exit 1; }
   done
 fi

@@ -87,7 +87,7 @@ Spalten (Migration 12): `id`, `name`, `token_id` (eindeutig), `secret_hash`, `cr
 - **Widerruf:** sofort wirksam, braucht **keine** Bestätigung mit Passwort und Code (im Notfall zählt Tempo, und Widerruf nimmt nur Rechte weg).
 - **Anzeige nur einmal:** Das Token erscheint nur in der Antwort auf das Erzeugen (Seite mit `no-store`, kein Weiterleiten, kein Meldungs-Cookie, **nichts** davon im Protokoll). Danach nie wieder. Verloren heißt: neuen erzeugen.
 - **Wiederherstellung:** `Restore` verwirft die Tabelle `backup_tokens` (wie Sitzungen und vertraute Geräte). Auf einem neuen Server beginnt Lutz mit einem neuen Schlüssel. Wer eine Sicherung stiehlt, hat so keinen funktionierenden Schlüssel dazu.
-- **Bindung an das Konto des Erzeugers:** Ein Passwortwechsel ändert nichts (sonst bräche der Cronjob bei jedem Wechsel). Wird das Konto des Erzeugers aber gesperrt, gelöscht oder verliert die Rolle Administrator, gilt der Schlüssel nicht mehr (Prüfung von `created_by` bei jedem Gebrauch).
+- **Bindung an das Konto des Erzeugers:** Ein Passwortwechsel ändert nichts (sonst bräche der Cronjob bei jedem Wechsel). Wird das Konto des Erzeugers aber gesperrt, gelöscht oder verliert die Rolle Administrator, gilt der Schlüssel nicht mehr (Prüfung von `created_by` bei jedem Gebrauch). **Sperren widerruft seine Schlüssel endgültig** (Entscheidung von Lutz, 31.12.2026): Entsperren macht sie nicht wieder gültig.
 - **Übergabe nur im Kopf `Authorization: Bearer`.** In der Adresse (Query) **nie**, weil sie in Zugriffsprotokollen von all-inkl landet. Der Server lehnt eine Adresse mit `?token=` oder `?key=` nicht ab, er liest sie schlicht nicht.
 - **Nur HTTPS.** Der Handler prüft zuerst den Transport (`transportOk` wie die Admin-Wege) und liest den Kopf erst danach. Eine Anfrage über HTTP wird von der `.htaccess` mit 301 umgeleitet, bevor PHP sie sieht; der Schlüssel wäre dabei aber schon im Klartext über das Netz gegangen. Darum ist das Skript mit `--proto '=https'` festgelegt und benutzt nie HTTP. Für lokale Docker-Tests (`LK_HTTP_OK`) gilt die vorhandene Ausnahme.
 - **Antworten:** `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, **kein CORS** (kein `Access-Control-…`-Kopf, `Cross-Origin-Resource-Policy: same-origin`), `Content-Disposition: attachment`. Das übernimmt `backupHeaders()`.
@@ -324,3 +324,9 @@ Stattdessen: Der Paketordner enthält **keine** Verknüpfung. Das Skript bekommt
 - **Ort der Sicherung:** pve10 ist Testserver und Ort für den Bau und die Probe. Wo die echte nächtliche Sicherung auf Dauer liegt (pve01 oder ein eigener LXC), entscheidet Lutz vor dem Dauerbetrieb.
 - **Aufwand:** mit P1 bis P9 etwa 4 statt 3 Arbeitstage.
 - **Abschnitt 8, Schritte 1 und 2:** Der Livegang ist erfolgt (1.0.0). Ob die Messung auf all-inkl (60 Sekunden, Durchsatz) gemacht wurde, ist nicht belegt; T5 bleibt Bedingung vor dem ersten echten Schlüssel.
+
+## 13. Entscheidungen von Lutz (31.12.2026, nach dem Bau)
+
+1. Sperren des Erzeuger-Kontos widerruft dessen Schlüssel (3.3, ergänzt P9).
+2. `tools/sicherung-abholen.sh` und die Anleitung (im Zip als `tools/Sicherung-Homeserver.md`) kommen ins Release-Paket. Dafür erlaubt `Update/PackagePolicy` genau diese zwei Pfade unter `tools/` (geprüft, nie installiert).
+

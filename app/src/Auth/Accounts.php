@@ -89,6 +89,8 @@ final class Accounts
             }
             $this->db->run('UPDATE users SET disabled_at = ? WHERE id = ?', [$disabled ? $this->clock->now() : null, $targetId]);
             if ($disabled) {
+                // Sicherungs-Schlüssel des Kontos endgültig widerrufen; Entsperren macht sie nicht wieder gültig (Entscheidung von Lutz, 31.12.2026)
+                Tokens::revokeForUser($this->db, $this->audit, $targetId, $this->clock->now(), $ipPrefix);
                 $this->sessions->destroyForUser($targetId);
                 $this->voidInvitesBy($targetId);
             }

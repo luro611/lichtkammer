@@ -1,7 +1,7 @@
 # Sicherung vom Homeserver abholen
 
 Der Homeserver holt die Sicherung selbst ab (Entwurf `41`). Er braucht nur ausgehendes HTTPS, keine offene Tür aus dem Netz.
-Skript: `tools/sicherung-abholen.sh`. Nötig: `bash`, `curl`, `tar`, `sha256sum`, dazu `flock` (auf Debian vorhanden).
+Skript: `tools/sicherung-abholen.sh` (im Release-Zip und im Repository). Nötig: `bash`, `curl`, `tar`, `sha256sum`, dazu `flock` (auf Debian vorhanden).
 
 Die Sicherung enthält alle Daten samt Originalen mit Aufnahmeort. **Der Zielordner gehört auf einen verschlüsselten Datenträger.** `LK_APP_KEY` gehört nicht dazu und liegt getrennt im Passwort-Manager.
 
@@ -121,7 +121,7 @@ Nie einen Paketordner oder `originale/` direkt einem Container oder Server geben
 /opt/lichtkammer/sicherung-abholen.sh --bereitstellen /srv/sicherung/lichtkammer/pakete/<Zeit> /srv/sicherung/wiederher
 ```
 
-Das legt einen vollständigen Wiederherstellungsordner an und prüft jede Prüfsumme (`--hart`: harte Verknüpfungen statt Kopien, spart Platz auf demselben Dateisystem). Weiter nach `Wiederherstellung.md`; die Probe läuft mit `tools/restore-probe.sh /srv/sicherung/wiederher`.
+Das legt einen vollständigen Wiederherstellungsordner an und prüft jede Prüfsumme (`--hart`: harte Verknüpfungen statt Kopien, spart Platz auf demselben Dateisystem). Weiter nach `docs/betrieb/Wiederherstellung.md` im Repository; dort liegt auch die Probe (`tools/restore-probe.sh /srv/sicherung/wiederher`).
 
 Der Ordner ist nur für seinen Besitzer lesbar. In einen Docker-Container kommt er am einfachsten als Strom:
 
