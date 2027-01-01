@@ -5,6 +5,10 @@ Versionen: ab 1.0.0 normal hochgezählt (Entscheidung von Lutz, 18.12.2026): Feh
 
 ## [Unveröffentlicht]
 
+## [1.1.1] – 01.01.2027
+
+Nur neue Versionsnummer: erster Probelauf von „Update im Admin“. Keine Migration.
+
 ## [1.1.0] – 01.01.2027
 
 Erste Version mit echten Update-Schlüsseln. Einspielen per FTP (1.0.0 hat noch kein Update im Admin). **Migrationen 11 und 12** nach Bedarf; vorher sichern.
