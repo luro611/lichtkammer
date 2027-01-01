@@ -5,6 +5,7 @@ namespace Lichtkammer\Admin;
 
 use Lichtkammer\Auth\RateLimiter;
 use Lichtkammer\Backup\Backup;
+use Lichtkammer\Auth\ClientIp;
 use Lichtkammer\Request;
 use Lichtkammer\Response;
 
@@ -111,9 +112,23 @@ trait BackupPages
         if ($tid !== null) {
             $this->auditLog('backup_token_revoked', $sess, 'key=' . $tid, $req);
         } elseif ($id !== null) {
-            $this->tokens()->dismiss($id); // schon automatisch widerrufen: nur den Hinweis ausblenden
+            $this->hideHint($id, $req, $sess); // schon automatisch widerrufen: nur den Hinweis ausblenden
         }
         return Response::redirect('/admin/sicherung');
+    }
+
+    /** Hinweis auf auffällige Abrufe ausblenden; der Schlüssel bleibt gültig. */
+    public function backupTokenHint(Request $req, array $p, ?array $sess): Response
+    {
+        if (($id = $this->idParam((string) ($p['id'] ?? ''))) !== null) {
+            $this->hideHint($id, $req, $sess);
+        }
+        return Response::redirect('/admin/sicherung');
+    }
+
+    private function hideHint(int $id, Request $req, ?array $sess): void
+    {
+        $this->tokens()->dismiss($id, (int) $sess['user_id'], ClientIp::forms($req->remoteAddr())['prefix'], $this->s->audit);
     }
 
     public function backupPackage(Request $req, array $p, ?array $sess): Response

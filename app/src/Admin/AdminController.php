@@ -161,6 +161,7 @@ final class AdminController
         $r('GET', '/admin/sicherung/original/{id}', 'backupOriginal', false, 'admin');
         $r('POST', '/admin/sicherung/schluessel', 'backupTokenCreate', false, 'admin');
         $r('POST', '/admin/sicherung/schluessel/{id}/widerrufen', 'backupTokenRevoke', false, 'admin');
+        $r('POST', '/admin/sicherung/schluessel/{id}/hinweis', 'backupTokenHint', false, 'admin');
         $this->registerBackupApi(); // eigene Hülle ohne Sitzung (Entwurf 41, P2)
         $r('GET', '/admin/update', 'updatePage', false, 'admin');
         $r('POST', '/admin/update/hochladen', 'updateUpload', false, 'admin');

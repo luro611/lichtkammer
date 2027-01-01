@@ -116,7 +116,7 @@ trait BackupApi
             error_log('Lichtkammer: Sicherung: ' . $e->getMessage());
             return self::apiText("Die Sicherung konnte nicht erzeugt werden\n", 500);
         }
-        $this->s->audit->log('backup_package', null, 'via=token,key=' . $t['token_id'], $prefix);
+        $this->tokens()->notePackage($t, $prefix, $this->s->audit);
         return Response::generated($pkg['length'], self::backupHeaders('lichtkammer-sicherung-' . gmdate('Ymd-His', $this->s->clock->now()) . '.tar'), $pkg['emit']);
     }
 

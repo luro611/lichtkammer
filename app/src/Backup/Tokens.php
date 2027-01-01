@@ -69,10 +69,35 @@ final class Tokens
         return $once === '' || $this->db->value('SELECT 1 FROM backup_tokens WHERE once_hash = ?', [hash('sha256', $once)]) !== null;
     }
 
-    /** Hinweis auf einen automatisch widerrufenen Schlüssel ausblenden. */
-    public function dismiss(int $id): void
+    /** Hinweise eines Schlüssels ausblenden (automatischer Widerruf, auffällige Abrufe). Neue Auffälligkeiten erscheinen wieder. */
+    public function dismiss(int $id, int $userId, string $prefix, Audit $audit): void
     {
-        $this->db->run("UPDATE backup_tokens SET revoke_reason = '' WHERE id = ?", [$id]);
+        $this->db->tx(function () use ($id, $userId, $prefix, $audit): void {
+            $tid = $this->db->value('SELECT token_id FROM backup_tokens WHERE id = ?', [$id]);
+            if ($tid === null) {
+                return;
+            }
+            // refetch_count neu beginnen, sonst bliebe es am selben Tag nach dem Ausblenden still
+            $this->db->run("UPDATE backup_tokens SET revoke_reason = '', refetch_count = 0 WHERE id = ?", [$id]);
+            $audit->log('backup_token_hint_hidden', $userId, 'key=' . $tid, $prefix);
+        });
+    }
+
+    /**
+     * Ein ausgeliefertes Paket protokollieren; ab PKG_WARN in 24 Stunden zusätzlich die Auffälligkeit (bleibt bis Widerruf oder Ausblenden, E1).
+     *
+     * @param array<string,mixed> $t
+     */
+    public function notePackage(array $t, string $prefix, Audit $audit): void
+    {
+        $detail = 'via=token,key=' . $t['token_id'];
+        $this->db->tx(function () use ($detail, $prefix, $audit): void {
+            $audit->log('backup_package', null, $detail, $prefix);
+            $n = (int) $this->db->value("SELECT COUNT(*) FROM audit_log WHERE event = 'backup_package' AND detail = ? AND at > ?", [$detail, $this->clock->now() - 86400]);
+            if ($n >= self::PKG_WARN) {
+                $audit->log('backup_token_many', null, $detail, $prefix);
+            }
+        });
     }
 
     /** @return string|null Kennung des widerrufenen Schlüssels oder null */
@@ -182,12 +207,15 @@ final class Tokens
                 $r['role'] !== 'admin' || $r['disabled_at'] !== null => 'ungültig (Konto)',
                 default => 'aktiv',
             };
+            // Auffälligkeiten (E1): stehen, bis der Schlüssel widerrufen oder der Hinweis ausgeblendet ist
+            $r['hint_many'] = $r['revoked_at'] === null && $this->openSignal($r, 'backup_token_many');
+            $r['hint_refetch'] = $r['revoked_at'] === null && $this->openSignal($r, 'backup_token_refetch');
             $out[] = $r;
         }
         return $out;
     }
 
-    /** Hinweise für Band und Systemprüfung; ohne aktiven Schlüssel nur die aus den letzten 24 Stunden. @return list<string> */
+    /** Hinweise für Band und Systemprüfung; auffällige Abrufe auch bei abgelaufenen Schlüsseln. @return list<string> */
     public function warnings(): array
     {
         $now = $this->clock->now();
@@ -211,13 +239,12 @@ final class Tokens
             if ($t['status'] === 'aktiv' && (int) $t['expires_at'] - $now <= 30 * 86400) {
                 $w[] = 'Der Sicherungs-Schlüssel ' . $name . ' läuft am ' . gmdate('d.m.Y', (int) $t['expires_at']) . ' ab. Bitte rechtzeitig einen neuen erzeugen.';
             }
-            // aus dem Protokoll: bleibt 24 Stunden stehen, auch wenn der nächtliche Lauf die Tageszähler neu beginnt
-            $pk = (int) $this->db->value("SELECT COUNT(*) FROM audit_log WHERE event = 'backup_package' AND detail = ? AND at > ?", ['via=token,key=' . $t['token_id'], $now - 86400]);
-            if ($pk >= self::PKG_WARN) {
-                $w[] = 'Der Sicherungs-Schlüssel ' . $name . ' hat ungewöhnlich oft die Sicherung geholt (' . $pk . ' Pakete in 24 Stunden). Warst du das nicht, bitte widerrufen.';
+            $hide = ' War es gewollt, den Hinweis unter Verwaltung → Sicherung ausblenden.';
+            if ($t['hint_many']) {
+                $w[] = 'Der Sicherungs-Schlüssel ' . $name . ' hat ungewöhnlich oft die Sicherung geholt (' . self::PKG_WARN . ' oder mehr Pakete in 24 Stunden). Warst du das nicht, bitte widerrufen.' . $hide;
             }
-            if ($this->loggedSince($t, 'backup_token_refetch', $now - 86400)) {
-                $w[] = 'Mit dem Sicherungs-Schlüssel ' . $name . ' wurden viele Originale erneut abgerufen. Nach einem neu aufgesetzten Homeserver ist das normal (dann einen neuen Schlüssel erzeugen), sonst bitte widerrufen.';
+            if ($t['hint_refetch']) {
+                $w[] = 'Mit dem Sicherungs-Schlüssel ' . $name . ' wurden viele Originale erneut abgerufen. Nach einem neu aufgesetzten Homeserver ist das normal (dann einen neuen Schlüssel erzeugen und diesen widerrufen), sonst bitte widerrufen.' . $hide;
             }
         }
         return $w;
@@ -238,9 +265,16 @@ final class Tokens
         return (int) $r['same'] === 0 && (int) $r['n'] < self::ADDR_LOG_MAX;
     }
 
-    /** @param array<string,mixed> $t */
-    private function loggedSince(array $t, string $event, int $since): bool
+    /**
+     * Gibt es seit dem letzten Ausblenden einen Eintrag dieser Art?
+     *
+     * @param array<string,mixed> $t
+     */
+    private function openSignal(array $t, string $event): bool
     {
-        return $this->db->value('SELECT 1 FROM audit_log WHERE event = ? AND detail = ? AND at >= ? LIMIT 1', [$event, 'via=token,key=' . $t['token_id'], $since]) !== null;
+        return $this->db->value(
+            "SELECT 1 FROM audit_log WHERE event = ? AND detail = ? AND id > COALESCE((SELECT MAX(id) FROM audit_log WHERE event = 'backup_token_hint_hidden' AND detail = ?), 0) LIMIT 1",
+            [$event, 'via=token,key=' . $t['token_id'], 'key=' . $t['token_id']],
+        ) !== null;
     }
 }

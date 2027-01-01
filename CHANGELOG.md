@@ -5,6 +5,12 @@ Versionen: ab 1.0.0 normal hochgezählt (Entscheidung von Lutz, 18.12.2026): Feh
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Sicherungs-Schlüssel, Hinweise zu auffälligen Abrufen (Bericht 61, E1):** „Ungewöhnlich oft geholt“ und „viele Originale erneut abgerufen“ verschwinden nicht mehr nach 24 Stunden. Sie bleiben, bis der Schlüssel widerrufen ist oder unter Verwaltung → Sicherung „Hinweis ausblenden“ gedrückt wird. Neue Auffälligkeiten erscheinen danach wieder. Keine Migration.
+
+### Behoben
+- `tools/release-sign.sh` baut das Docker-Abbild `lichtkammer-test` selbst, wenn es fehlt.
+
 ## [1.1.1] – 01.01.2027
 
 Nur neue Versionsnummer: erster Probelauf von „Update im Admin“. Keine Migration.

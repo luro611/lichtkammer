@@ -234,6 +234,30 @@ $A['clock']->advance(340 * 86400);
 check('Token: Hinweis 30 Tage vor dem Ablauf', str_contains(implode(' ', $tk->warnings()), 'läuft am'));
 check('Token: Name und Schlüssel stehen nie im Protokoll', !str_contains((string) json_encode($db->all('SELECT * FROM audit_log')), 'Geheimname') && !str_contains((string) json_encode($db->all('SELECT * FROM audit_log')), substr($token, 13)));
 
+// E1: Auffälligkeiten bleiben stehen, bis ausgeblendet oder widerrufen
+$all = static fn (): string => implode(' ', $tk->warnings());
+check('Token: Hinweise zu auffälligen Abrufen stehen auch nach Monaten', str_contains($all(), 'ungewöhnlich oft') && str_contains($all(), 'erneut abgerufen'));
+$b = lk_login($A, 'lutz', TEST_PASSWORD, $sa['secret']);
+$hid = (int) $db->value('SELECT id FROM backup_tokens');
+$hp = $form();
+$hr = $b->post('/admin/sicherung/schluessel/' . $hid . '/hinweis', ['_csrf' => TestBrowser::csrf($hp)]);
+check('Token: Ausblenden nimmt die Hinweise weg, der Schlüssel bleibt gültig, mit Protokoll', str_contains($hp->body, '/hinweis"') && $hr->status === 303
+    && !str_contains($all(), 'ungewöhnlich oft') && !str_contains($all(), 'erneut abgerufen') && $events('backup_token_hint_hidden') === 1 && $api('ping', $token)->status === 200
+    && !str_contains($form()->body, '/hinweis"'));
+$A['clock']->advance(86400);
+for ($i = 0; $i < 4; $i++) {
+    $A['clock']->advance(901);
+    $body($api('paket', $token));
+}
+check('Token: neue Auffälligkeit erscheint nach dem Ausblenden wieder', str_contains($all(), 'ungewöhnlich oft') && !str_contains($all(), 'erneut abgerufen'));
+for ($i = 0; $i < 20; $i++) {
+    $api('original/' . $id1, $token);
+}
+check('Token: auch Wiederabrufe melden sich wieder', str_contains($all(), 'erneut abgerufen'));
+$db->run('UPDATE backup_tokens SET revoked_at = 1');
+check('Token: Widerruf nimmt die Hinweise weg', !str_contains($all(), 'ungewöhnlich oft') && !str_contains($all(), 'erneut abgerufen'));
+$db->run('UPDATE backup_tokens SET revoked_at = NULL');
+
 // ------------------------------------------------------------ abgelaufen, Konto, Widerruf, Zurücksetzen
 $b = lk_login($A, 'lutz', TEST_PASSWORD, $sa['secret']);
 $short = $make('kurz', null, 90)['token'];
