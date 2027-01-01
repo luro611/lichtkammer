@@ -179,6 +179,17 @@ LK_TRUSTED_PROXIES=&lt;Adresse des Reverse-Proxys&gt;</pre>
 </ol>
 <p> Was sich pro Version ändert, steht im <code>CHANGELOG.md</code> (im Software-Zip nicht enthalten; frage danach).</p>
 
+<h2>Update im Admin (Webspace, ab Version 1.1.0)</h2>
+<p>Auf einem Webspace spielst du neue Versionen ohne FTP ein. Ältere Installationen (bis 1.0.0) bekommen die neue Version einmal per FTP wie oben, danach steht der Weg zur Verfügung. Mit Docker gibt es ihn nicht.</p>
+<ol>
+<li>Sicherung ziehen (siehe unten).</li>
+<li>Von der Release-Seite auf GitHub die Datei <code>lichtkammer-X.Y.Z.zip</code> laden und <strong>nicht entpacken</strong>. Nur signierte Pakete werden angenommen.</li>
+<li><strong>Verwaltung → Update</strong> (nur Administratoren): hochladen und prüfen. Dabei ändert sich noch nichts.</li>
+<li>Passwort und Code eingeben, <strong>Jetzt aktualisieren</strong>, die Schritte durchlaufen lassen. Ändere währenddessen nichts im Admin.</li>
+</ol>
+<p>Läuft der neue Stand nicht an, schaltet Lichtkammer nach 10 Minuten auf den alten Programmcode zurück. Solange das Update noch nicht abgeschlossen ist, brichst du es unter <strong>Zurück zur alten Version</strong> selbst ab oder stellst es zurück; „Code und Datenbank“ verwirft dabei alle Eingaben seit dem Update. Ist das Update abgeschlossen, gibt es diesen Knopf nicht mehr.</p>
+<p class="warn"><strong>Wenn weder Seite noch Admin erreichbar sind:</strong> Der alte Stand liegt im Datenordner unter <code>update/alt-…/</code>. Per FTP im Webroot den Ordner <code>app</code> umbenennen, <code>update/alt-…/app</code> an seine Stelle legen und <code>index.php</code> sowie <code>.htaccess</code> aus <code>update/alt-…/public</code> zurückkopieren. Die Kennung steht in <code>update/state.json</code>.</p>
+
 <h2>Sicherung herunterladen</h2>
 <p>Unter <strong>Verwaltung → Sicherung</strong> (nur Administratoren) lädst du alles herunter, was du zum Wiederherstellen brauchst. Es gibt zwei Teile: das <strong>Paket</strong> (Datenbank mit Konten, Galerien, Seiten, Einstellungen, Protokoll und private Dateien) und die <strong>Originale</strong> der Fotos in Teilen.</p>
 <ol>
@@ -188,6 +199,10 @@ LK_TRUSTED_PROXIES=&lt;Adresse des Reverse-Proxys&gt;</pre>
 </ol>
 <fig b="t_sicherung">Die Sicherungsseite.</fig>
 <p class="warn"><strong>Sicherheit:</strong> Die Sicherung ist <em>nicht</em> verschlüsselt und enthält alle Daten, die Originale auch den Aufnahmeort. Lege sie nur auf einen verschlüsselten Datenträger (FileVault, BitLocker, LUKS). Den Schlüssel <code>LK_APP_KEY</code> bewahrst du <strong>getrennt</strong> auf: Wer Sicherung und Schlüssel hat, kommt an die Konten samt Authenticator-Geheimnis. Ohne den Schlüssel lässt sich die Sicherung nicht wieder einspielen.</p>
+
+<h3>Sicherung automatisch abholen</h3>
+<p>Ein eigener Rechner (zum Beispiel ein Homeserver) kann die Sicherung selbst abholen. Unter <strong>Verwaltung → Sicherung → Abruf für den Homeserver</strong> erzeugst du einen Sicherungs-Schlüssel (höchstens 3, immer mit Ablaufdatum). Er wird nur einmal angezeigt. Das Skript <code>tools/sicherung-abholen.sh</code> und die Anleitung <code>tools/Sicherung-Homeserver.md</code> liegen im Software-Zip.</p>
+<p class="warn">Wer den Schlüssel hat, bekommt <strong>alle Daten samt Originalen</strong>. Bei einem Verdacht sofort <strong>Widerrufen</strong>.</p>
 
 <h2>Wiederherstellung auf einem neuen Server</h2>
 <ol>
