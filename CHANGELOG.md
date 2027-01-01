@@ -5,6 +5,10 @@ Versionen: ab 1.0.0 normal hochgezählt (Entscheidung von Lutz, 18.12.2026): Feh
 
 ## [Unveröffentlicht]
 
+## [1.1.0] – 01.01.2027
+
+Erste Version mit echten Update-Schlüsseln. Einspielen per FTP (1.0.0 hat noch kein Update im Admin). **Migrationen 11 und 12** nach Bedarf; vorher sichern.
+
 ### Neu
 - **Sicherung automatisch abholen (Entwurf 41, Berichte 58 bis 60; 31.12.2026, nichts auf dem Server):** Unter Verwaltung → Sicherung lassen sich bis zu 3 Sicherungs-Schlüssel erzeugen (nur Administratoren, mit Passwort und Code, immer mit Ablauf). Damit holt ein eigener Rechner Paket und Originale ab, nur lesend (`/admin/api/sicherung/…`). Skript `tools/sicherung-abholen.sh` und Anleitung `tools/Sicherung-Homeserver.md` liegen im Zip. Sperren, Zurücksetzen oder Herabstufen eines Kontos widerruft dessen Schlüssel, ein Hinweisband sagt es. Fehlen auf dem Server Originale als Datei, endet das Skript mit Fehler. Der Rückweg eines Updates mit Datenbank entfernt Sitzungen, vertraute Geräte und Sicherungs-Schlüssel jetzt, bevor die Datenbank ersetzt wird; gelingt das nicht, wird nichts ersetzt (Bericht 61). **Migration 12** (Tabelle `backup_tokens`, nur additiv).
 - **Einzel-Upload ohne JavaScript (31.12.2026, Sonnet, nichts auf dem Server):** Auf der Medienseite lässt sich eine einzelne Datei per Formular hochladen (Foto, PDF, SVG, Bild als Datei). Derselbe Weg wie beim Upload in Stücken (`Uploads::single`), also gleiche Prüfungen, Grenzen, Rechte und CSRF; dazu die Upload-Grenze von PHP. Ist die Datei größer als `post_max_size`, nennt die Seite diesen Grund.

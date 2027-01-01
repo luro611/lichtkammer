@@ -8,9 +8,7 @@ namespace Lichtkammer\Update;
  * Rotation: neue Schlüssel kommen in einer Version dazu, die noch mit dem alten signiert ist; ein Paket,
  * das diese Datei ändert, braucht zusätzlich die Signatur des Wurzelschlüssels (Entwurf 15, 10.10 S7).
  *
- * ACHTUNG: Die Einträge unten sind PLATZHALTER (Wegwerf-Schlüssel, deren privater Teil nie aufbewahrt wurde).
- * Vor dem ersten echten Update-Release erzeugt Lutz die echten Schlüssel (docs/betrieb/Update-Schluessel.md)
- * und trägt die öffentlichen Teile hier ein. Mit den Platzhaltern kann kein Paket gültig signiert werden.
+ * Die privaten Teile liegen verschlüsselt bei Lutz, nie im Repository (docs/betrieb/Update-Schluessel.md).
  */
 final class PublicKey
 {
@@ -18,7 +16,7 @@ final class PublicKey
     public static function release(): array
     {
         return [
-            'platzhalter-release' => 'PLATZHALTER_RELEASE',
+            'lk-release-1' => 'KFuoY5u/e9hYThxsUWuxz9bpZtZsHg7fUiWDvffEN40=',
         ];
     }
 
@@ -26,7 +24,7 @@ final class PublicKey
     public static function root(): array
     {
         return [
-            'platzhalter-wurzel' => 'PLATZHALTER_WURZEL',
+            'lk-wurzel-1' => 'gCamkuL8jBvwflUId1hfuRC5Hx68S0xpSGiHNUDzsu0=',
         ];
     }
 }
