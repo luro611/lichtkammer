@@ -29,10 +29,13 @@ echo "$VERSION" > "$TMP/$NAME/VERSION"
 
 # MANIFEST.json für „Update im Admin“ (Entwurf 15, 10.10): Dateiliste mit SHA-256, Zeitstempel = Commit (reproduzierbar).
 # Die Signatur (MANIFEST.sig) kommt später von Hand: tools/release-sign.sh sign dist/$NAME.zip --key …
+ZEIT="$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)"
 if command -v php >/dev/null 2>&1; then
-  php tools/release-sign.php manifest "$TMP/$NAME" "$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)" >/dev/null
+  php tools/release-sign.php manifest "$TMP/$NAME" "$ZEIT" >/dev/null
+elif command -v docker >/dev/null 2>&1 && docker image inspect lichtkammer-test >/dev/null 2>&1; then
+  docker run --rm -v "$PWD":/app -v "$TMP":/paket -w /app lichtkammer-test php tools/release-sign.php manifest "/paket/$NAME" "$ZEIT" >/dev/null
 else
-  echo "Hinweis: php fehlt, das Paket enthält kein MANIFEST.json (Update im Admin geht damit nicht)." >&2
+  echo "Hinweis: weder php noch das Docker-Abbild lichtkammer-test, das Paket enthält kein MANIFEST.json (Update im Admin geht damit nicht)." >&2
 fi
 
 if (( PRUEFEN )); then
