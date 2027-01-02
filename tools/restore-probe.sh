@@ -87,7 +87,13 @@ if [[ $probes == *a* && -z ${LK_APP_KEY:-} ]]; then
     read -rs "LK_APP_KEY?LK_APP_KEY (verdeckt): "; print
   fi
   [[ -n ${LK_APP_KEY:-} ]] || { print -u2 "Kein LK_APP_KEY (Umgebungsvariable, --schluesseldatei oder Eingabe im Terminal)."; exit 2; }
+fi
+if [[ $probes == *a* ]]; then # gilt auch für Umgebungsvariable und Schlüsseldatei
   LK_APP_KEY=${LK_APP_KEY//[[:space:]]/}
+  LK_APP_KEY=${LK_APP_KEY#LK_APP_KEY=} # ganze Zeile aus der .env eingefügt
+  LK_APP_KEY=${${LK_APP_KEY#[\"\']}%[\"\']}
+  # 32 Byte in Base64, sonst startet der Admin nicht und das Einspielen endet nur mit „Status 000“. Der Wert wird nie ausgegeben.
+  [[ $LK_APP_KEY =~ '^[A-Za-z0-9+/]{43}=?$' ]] || { print -u2 "Das ist kein LK_APP_KEY: erwartet werden 44 Zeichen (Ende „=“), eingegeben wurden ${#LK_APP_KEY}. Er steht in app/.env des Servers und ist nicht dein Anmeldepasswort."; exit 2; }
   export LK_APP_KEY
 fi
 

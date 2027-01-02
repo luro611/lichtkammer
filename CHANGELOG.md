@@ -10,6 +10,7 @@ Versionen: ab 1.0.0 normal hochgezählt (Entscheidung von Lutz, 18.12.2026): Feh
 
 ### Behoben
 - `tools/release-sign.sh` baut das Docker-Abbild `lichtkammer-test` selbst, wenn es fehlt.
+- `tools/restore-probe.sh` lehnt eine Eingabe, die kein `LK_APP_KEY` ist, sofort und verständlich ab (vorher nur „Einspielen schlug fehl (Status 000)“).
 
 ## [1.1.1] – 01.01.2027
 
