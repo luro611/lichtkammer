@@ -10,7 +10,7 @@ namespace Lichtkammer;
  */
 final class Config
 {
-    public const VERSION = '1.1.1';
+    public const VERSION = '1.1.2';
 
     /** @param array<string,string> $values */
     private function __construct(

@@ -3,10 +3,12 @@
 Format: pro Version die Abschnitte Neu, Geändert, Behoben und Hinweise zum Update. Datenbank-Migrationen werden immer genannt.
 Versionen: ab 1.0.0 normal hochgezählt (Entscheidung von Lutz, 18.12.2026): Fehlerbehebungen 1.0.x, neue Funktionen 1.x.0, große Umbauten 2.0.0. Davor 0.1.0-dev und 0.1.0-rc1.
 
-## [Unveröffentlicht]
+## [1.1.2] – 02.01.2027
+
+Keine Migration. Update im Admin von 1.1.1 aus; keine Datei des Vertrauenskerns geändert.
 
 ### Geändert
-- **Sicherungs-Schlüssel, Hinweise zu auffälligen Abrufen (Bericht 61, E1):** „Ungewöhnlich oft geholt“ und „viele Originale erneut abgerufen“ verschwinden nicht mehr nach 24 Stunden. Sie bleiben, bis der Schlüssel widerrufen ist oder unter Verwaltung → Sicherung „Hinweis ausblenden“ gedrückt wird. Neue Auffälligkeiten erscheinen danach wieder. Keine Migration.
+- **Sicherungs-Schlüssel, Hinweise zu auffälligen Abrufen (Bericht 61, E1):** „Ungewöhnlich oft geholt“ und „viele Originale erneut abgerufen“ verschwinden nicht mehr nach 24 Stunden. Sie bleiben, bis der Schlüssel widerrufen ist oder unter Verwaltung → Sicherung „Hinweis ausblenden“ gedrückt wird. Neue Auffälligkeiten erscheinen danach wieder. Ein alter Browser-Tab blendet nichts aus, was er nicht gezeigt hat. Beim Update kann ein „oft geholt“-Hinweis aus den letzten 24 Stunden verschwinden (er kommt mit dem nächsten Paket wieder); ältere Hinweise auf erneut abgerufene Originale erscheinen einmal wieder.
 
 ### Behoben
 - `tools/release-sign.sh` baut das Docker-Abbild `lichtkammer-test` selbst, wenn es fehlt.
