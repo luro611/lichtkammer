@@ -111,24 +111,23 @@ trait BackupPages
         $tid = $id === null ? null : $this->tokens()->revoke($id);
         if ($tid !== null) {
             $this->auditLog('backup_token_revoked', $sess, 'key=' . $tid, $req);
-        } elseif ($id !== null) {
-            $this->hideHint($id, $req, $sess); // schon automatisch widerrufen: nur den Hinweis ausblenden
         }
         return Response::redirect('/admin/sicherung');
     }
 
-    /** Hinweis auf auffällige Abrufe ausblenden; der Schlüssel bleibt gültig. */
+    /** Hinweis ausblenden: auffällige Abrufe (bis zum gezeigten Stand) oder automatischer Widerruf (`widerruf=1`). */
     public function backupTokenHint(Request $req, array $p, ?array $sess): Response
     {
         if (($id = $this->idParam((string) ($p['id'] ?? ''))) !== null) {
-            $this->hideHint($id, $req, $sess);
+            $uid = (int) $sess['user_id'];
+            $prefix = ClientIp::forms($req->remoteAddr())['prefix'];
+            if ($req->input('widerruf') === '1') {
+                $this->tokens()->dismissRevoked($id, $uid, $prefix, $this->s->audit);
+            } else {
+                $this->tokens()->dismissSignals($id, (int) $req->input('bis'), $uid, $prefix, $this->s->audit);
+            }
         }
         return Response::redirect('/admin/sicherung');
-    }
-
-    private function hideHint(int $id, Request $req, ?array $sess): void
-    {
-        $this->tokens()->dismiss($id, (int) $sess['user_id'], ClientIp::forms($req->remoteAddr())['prefix'], $this->s->audit);
     }
 
     public function backupPackage(Request $req, array $p, ?array $sess): Response

@@ -240,9 +240,18 @@ check('Token: Hinweise zu auffälligen Abrufen stehen auch nach Monaten', str_co
 $b = lk_login($A, 'lutz', TEST_PASSWORD, $sa['secret']);
 $hid = (int) $db->value('SELECT id FROM backup_tokens');
 $hp = $form();
-$hr = $b->post('/admin/sicherung/schluessel/' . $hid . '/hinweis', ['_csrf' => TestBrowser::csrf($hp)]);
+$bis = preg_match('/name="bis" value="(\d+)"/', $hp->body, $m) === 1 ? $m[1] : '';
+// alter Tab: nach dem Anzeigen kommt eine neue Auffälligkeit dazu
+for ($i = 0; $i < 4; $i++) {
+    $tk->notePackage((array) $db->one('SELECT * FROM backup_tokens'), '', $svc->audit);
+}
+$b->post('/admin/sicherung/schluessel/' . $hid . '/hinweis', ['_csrf' => TestBrowser::csrf($hp), 'bis' => $bis]);
+check('Token: ein alter Tab blendet keine ungesehene Auffälligkeit aus', str_contains($all(), 'ungewöhnlich oft') && !str_contains($all(), 'erneut abgerufen'));
+$hp = $form();
+$bis = preg_match('/name="bis" value="(\d+)"/', $hp->body, $m) === 1 ? $m[1] : '';
+$hr = $b->post('/admin/sicherung/schluessel/' . $hid . '/hinweis', ['_csrf' => TestBrowser::csrf($hp), 'bis' => $bis]);
 check('Token: Ausblenden nimmt die Hinweise weg, der Schlüssel bleibt gültig, mit Protokoll', str_contains($hp->body, '/hinweis"') && $hr->status === 303
-    && !str_contains($all(), 'ungewöhnlich oft') && !str_contains($all(), 'erneut abgerufen') && $events('backup_token_hint_hidden') === 1 && $api('ping', $token)->status === 200
+    && !str_contains($all(), 'ungewöhnlich oft') && !str_contains($all(), 'erneut abgerufen') && $events('backup_token_hint_hidden') === 2 && $api('ping', $token)->status === 200
     && !str_contains($form()->body, '/hinweis"'));
 $A['clock']->advance(86400);
 for ($i = 0; $i < 4; $i++) {
@@ -310,7 +319,11 @@ $did = (int) $db->value("SELECT id FROM backup_tokens WHERE name = 'herab'");
 $db->run('UPDATE users SET totp_secret_enc = ? WHERE id = ?', [$svc->keys->encrypt($sa['secret'], 'users:totp:' . $uid), $uid]); // oben zurückgesetzt
 $b = lk_login($A, 'lutz', TEST_PASSWORD, $sa['secret']);
 $dp = $form();
+// alter Tab: „Widerrufen“ oder „Hinweis ausblenden“ zu Abrufen darf den Widerrufs-Hinweis nicht wegnehmen
 $b->post('/admin/sicherung/schluessel/' . $did . '/widerrufen', ['_csrf' => TestBrowser::csrf($dp)]);
+$b->post('/admin/sicherung/schluessel/' . $did . '/hinweis', ['_csrf' => TestBrowser::csrf($dp), 'bis' => '999999']);
+check('Token: alter Tab nimmt den Hinweis zum automatischen Widerruf nicht weg', $auto() > 0);
+$b->post('/admin/sicherung/schluessel/' . $did . '/hinweis', ['_csrf' => TestBrowser::csrf($dp), 'widerruf' => '1']);
 check('Token: Hinweis lässt sich ausblenden, der Schlüssel bleibt widerrufen', str_contains($dp->body, 'Hinweis ausblenden') && $auto() === 0 && $db->value('SELECT revoked_at FROM backup_tokens WHERE id = ?', [$did]) !== null);
 
 // Notfall-Reset

@@ -69,18 +69,40 @@ final class Tokens
         return $once === '' || $this->db->value('SELECT 1 FROM backup_tokens WHERE once_hash = ?', [hash('sha256', $once)]) !== null;
     }
 
-    /** Hinweise eines Schlüssels ausblenden (automatischer Widerruf, auffällige Abrufe). Neue Auffälligkeiten erscheinen wieder. */
-    public function dismiss(int $id, int $userId, string $prefix, Audit $audit): void
+    /** Hinweis auf einen automatisch widerrufenen Schlüssel ausblenden. */
+    public function dismissRevoked(int $id, int $userId, string $prefix, Audit $audit): void
     {
         $this->db->tx(function () use ($id, $userId, $prefix, $audit): void {
-            $tid = $this->db->value('SELECT token_id FROM backup_tokens WHERE id = ?', [$id]);
+            $tid = $this->db->value("SELECT token_id FROM backup_tokens WHERE id = ? AND revoked_at IS NOT NULL AND revoke_reason <> ''", [$id]);
             if ($tid === null) {
                 return;
             }
-            // refetch_count neu beginnen, sonst bliebe es am selben Tag nach dem Ausblenden still
-            $this->db->run("UPDATE backup_tokens SET revoke_reason = '', refetch_count = 0 WHERE id = ?", [$id]);
+            $this->db->run("UPDATE backup_tokens SET revoke_reason = '' WHERE id = ?", [$id]);
             $audit->log('backup_token_hint_hidden', $userId, 'key=' . $tid, $prefix);
         });
+    }
+
+    /**
+     * Hinweise auf auffällige Abrufe ausblenden, aber nur bis zum Protokollstand $upto, den die Seite gezeigt hat:
+     * Was danach dazukam, bleibt stehen (ein alter Browser-Tab darf nichts Ungesehenes wegnehmen).
+     */
+    public function dismissSignals(int $id, int $upto, int $userId, string $prefix, Audit $audit): void
+    {
+        $this->db->tx(function () use ($id, $upto, $userId, $prefix, $audit): void {
+            $t = $this->db->one('SELECT token_id FROM backup_tokens WHERE id = ? AND revoked_at IS NULL', [$id]);
+            $upto = min($upto, $this->lastAuditId());
+            if ($t === null || (!$this->openSignal($t, 'backup_token_many', $upto) && !$this->openSignal($t, 'backup_token_refetch', $upto))) {
+                return;
+            }
+            // refetch_count neu beginnen, sonst bliebe es am selben Tag nach dem Ausblenden still
+            $this->db->run('UPDATE backup_tokens SET refetch_count = 0 WHERE id = ?', [$id]);
+            $audit->log('backup_token_hint_hidden', $userId, 'key=' . $t['token_id'] . ',bis=' . $upto, $prefix);
+        });
+    }
+
+    private function lastAuditId(): int
+    {
+        return (int) $this->db->value('SELECT COALESCE(MAX(id), 0) FROM audit_log');
     }
 
     /**
@@ -200,6 +222,7 @@ final class Tokens
     {
         $now = $this->clock->now();
         $out = [];
+        $upto = $this->lastAuditId(); // vor den Abfragen: was später kommt, blendet der Knopf nicht aus
         foreach ($this->db->all('SELECT t.*, u.username, u.role, u.disabled_at FROM backup_tokens t JOIN users u ON u.id = t.created_by ORDER BY t.id DESC') as $r) {
             $r['status'] = match (true) {
                 $r['revoked_at'] !== null => 'widerrufen',
@@ -210,6 +233,7 @@ final class Tokens
             // Auffälligkeiten (E1): stehen, bis der Schlüssel widerrufen oder der Hinweis ausgeblendet ist
             $r['hint_many'] = $r['revoked_at'] === null && $this->openSignal($r, 'backup_token_many');
             $r['hint_refetch'] = $r['revoked_at'] === null && $this->openSignal($r, 'backup_token_refetch');
+            $r['hint_upto'] = $upto;
             $out[] = $r;
         }
         return $out;
@@ -266,15 +290,16 @@ final class Tokens
     }
 
     /**
-     * Gibt es seit dem letzten Ausblenden einen Eintrag dieser Art?
+     * Gibt es einen Eintrag dieser Art, der neuer ist als alles bisher Ausgeblendete (und höchstens $upto)?
      *
      * @param array<string,mixed> $t
      */
-    private function openSignal(array $t, string $event): bool
+    private function openSignal(array $t, string $event, int $upto = PHP_INT_MAX): bool
     {
+        $hidden = 'key=' . $t['token_id'] . ',bis=';
         return $this->db->value(
-            "SELECT 1 FROM audit_log WHERE event = ? AND detail = ? AND id > COALESCE((SELECT MAX(id) FROM audit_log WHERE event = 'backup_token_hint_hidden' AND detail = ?), 0) LIMIT 1",
-            [$event, 'via=token,key=' . $t['token_id'], 'key=' . $t['token_id']],
+            "SELECT 1 FROM audit_log WHERE event = ? AND detail = ? AND id <= CAST(? AS INTEGER) AND id > COALESCE((SELECT MAX(CAST(substr(detail, CAST(? AS INTEGER)) AS INTEGER)) FROM audit_log WHERE event = 'backup_token_hint_hidden' AND detail LIKE ?), 0) LIMIT 1",
+            [$event, 'via=token,key=' . $t['token_id'], $upto, strlen($hidden) + 1, $hidden . '%'],
         ) !== null;
     }
 }
